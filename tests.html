@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><title>sim tests</title>
+<style>body{background:#15110e;color:#f4efe7;font:13px/1.6 ui-monospace,monospace;padding:24px}.f{color:#ff6b6b}.p{color:#8ec07c}</style>
+<script type="importmap">{"imports":{"three":"./src/sim/three-forbidden.js"}}</script>
+<pre id="out"></pre>
+<script type="module">
+import { run } from './src/sim/assertions.js';
+const fail = run((ok, msg, detail) => {
+  out.innerHTML += `<span class="${ok ? 'p' : 'f'}">${ok ? 'PASS' : 'FAIL'}</span>  ${msg}${ok ? '' : `\n        ${detail}`}\n`;
+});
+out.innerHTML += `\nThis page loaded, so nothing reachable from src/sim/ imports three.\n\n${fail ? `<span class="f">${fail} FAILED</span>` : '<span class="p">ALL PASS</span>'}\n`;
+document.title = fail ? `${fail} FAILED` : 'ALL PASS';
+</script>
