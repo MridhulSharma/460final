@@ -11,7 +11,13 @@ Full plan: `clearance-plan-v2.md`. Hand-in **Thu 17 Dec 2026**, no late submissi
 
 **Never run any git command. Not `status`, not `diff`, not `add`, not `commit`, not `push`, not `branch`, not `checkout`.**
 
-At the end of a phase, print one fenced block containing the exact commands and the commit message for the human to run. That block is the only git output you produce. If you believe you need git state, ask for it.
+At the end of a phase, print one fenced block containing the exact commands and the commit message for the human to run. That block is the only git output you produce. If you believe you need git state, ask for it — or read `.git/HEAD` and `.git/refs/heads/` directly, which is file reading, not git.
+
+**The human's shell is PowerShell on Windows.** Never emit a bash heredoc (`<<'EOF'`): PowerShell rejects `<` and then runs the message body as commands. `;` and newline-separated commands are fine; `&&` works in PowerShell 7 only.
+
+**No attribution trailers in commit messages.** No `Co-Authored-By:`, no `Claude-Session:`, no generated-with line. Commit messages describe the change and nothing else.
+
+For a multi-paragraph commit message, write it to `.git/<phase>_MSG.txt` — anything inside `.git/` is untracked by definition — and hand over `git commit -F .git/<phase>_MSG.txt`.
 
 ### Branching
 
@@ -26,7 +32,7 @@ One branch per phase, `phase/<id>-<slug>` (e.g. `phase/a2-timestep`), branched f
 
 ### Architecture — breaking any of these invalidates the project
 
-1. `src/sim/` never imports three.js, directly or transitively.
+1. `src/sim/` never imports three.js, directly or transitively. `src/sim/importBoundary.test.js` enforces this — do not weaken or skip it.
 2. Metrics derive only from the analytic 2D segment model. Never from meshes.
 3. The view reads sim state. It never writes anything the sim reads.
 4. Meshes are built *from* `worldModel.SEGMENTS`, never authored separately.
@@ -41,12 +47,11 @@ One branch per phase, `phase/<id>-<slug>` (e.g. `phase/a2-timestep`), branched f
 
 ### Stack
 
-- `three@0.187.0`, pinned exactly in every URL.
-- **No build step.** ES modules and an import map. No npm, Vite, eslint, vitest, bundler or `package.json`.
-- Post-processing from three's own addons only — `EffectComposer`, `GTAOPass`, `OutputPass`. Never pmndrs `postprocessing`, never `n8ao`.
-- Hand-written quaternion arcball. Never `OrbitControls`.
+- `three@0.187.0`, pinned exactly. React 19, Vite 8. Dependencies come from `package-lock.json` — install with `npm ci`, never `npm install`.
+- Post-processing is pmndrs `postprocessing` with `n8ao`. Do not swap in three's `EffectComposer`.
+- Hand-written camera rig. Never `OrbitControls`. The quaternion arcball replacing `cameraRig.js` is still outstanding.
 - Pixel ratio capped at `min(devicePixelRatio, 1.5)`.
-- Ships as static files on GitHub Pages.
+- `npm run build` outputs to `docs/`; GitHub Pages serves it from `main`, base path `/460final/`.
 
 ### Honesty
 
@@ -60,8 +65,8 @@ One branch per phase, `phase/<id>-<slug>` (e.g. `phase/a2-timestep`), branched f
 
 A task is done when its gate passes, not when the code reads well.
 
-- Sim changes → `node check.mjs` green, and `tests.html` green in a browser. Both call `src/sim/assertions.js`; the browser page additionally proves the module boundary.
-- View changes → state plainly what you could not check.
+- Any change → `npm test` green (26 vitest files, including the import-boundary check).
+- View changes → `npm run build` must succeed, and state plainly what you could not check.
 
 ---
 
@@ -119,10 +124,13 @@ Run `parallax-threejs:init` once at the start of Milestone B, not before: it sca
 ## Layout
 
 ```
-index.html     the scene
-tests.html     sim assertions; maps "three" to a module that throws
-src/sim/       simulation and measurement — NO three.js
-src/view/      three.js
-src/ui/        DOM overlay
-report/        LaTeX
+index.html          Vite entry
+src/main.jsx        mounts the simulation page and nothing else
+src/components/     Simulator3D.jsx — the page
+src/sim/            simulation and measurement — NO three.js
+src/view/           three.js: corridor, lighting, materials, post, chair, intent cone
+src/ui/             React panels and the top-down inset
+src/contracts/      shared message/data contracts
+docs/               built output, served by GitHub Pages
+report/             LaTeX
 ```

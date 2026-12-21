@@ -1,0 +1,380 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+
+\title{\textbf{Clearance}\\[0.3em]
+\large A wheelchair doorway-traversal instrument in WebGL}
+\author{Mridhul Sharma \\ \small CS460 Computer Graphics, University of Massachusetts Boston}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+A photorealistic clinic corridor is rendered in the browser with three.js, and a wheelchair is
+driven through a standard doorway at true scale. The project looks like an architectural
+walkthrough and functions as a measuring instrument: an accessible doorway provides 815\,mm of
+clear width, a wheelchair is approximately 650\,mm wide, and the 82.5\,mm that remain on each
+side are what the system measures. The central architectural commitment is that the rendering
+layer is structurally incapable of changing a measurement --- geometry is represented twice,
+once as analytic 2D segments that every metric derives from and once as meshes built from
+those segments, and the simulation half never imports the rendering library. Five metrics are
+recorded per attempt, each emitted with the thresholds, timestep and world frame needed to
+check it.
+\end{abstract}
+
+\section{Motivation}
+
+Clearing a doorway is not an arbitrary task. It is an item in the Wheelchair Skills Test
+(WST), the established clinical instrument for assessing whether someone can operate a
+wheelchair safely; a hinged doorway appears on the test's required-equipment list alongside
+ramps, thresholds and curbs~\cite{wst}. The WST has been shown to have strong interrater and
+intrarater reliability for powered wheelchairs~\cite{wstp}.
+
+The test is nonetheless scored by a trained evaluator watching the attempt. The research
+literature on powered-mobility assessment is explicit that objective, quantitative measurement
+of a user's navigational control is largely absent, and that observational scoring is the
+current state of practice~\cite{interface,joystick}. That gap is the reason this project
+exists: not to replace clinical judgement, but to produce the numbers that clinical judgement
+currently has to do without.
+
+Doorway traversal is a good choice of task because it forces the driver to commit to a
+heading, judge a clearance and correct mid-move. It is also small enough to measure honestly.
+
+\section{Why the dimensions are citable}
+
+Every dimension in the system traces to a published source rather than being chosen to look
+plausible, and each source is recorded in a comment beside the constant it justifies, in
+\texttt{src/sim/constants.js}, so the provenance travels with the number.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{llp{7.4cm}}
+\toprule
+\textbf{Quantity} & \textbf{Value} & \textbf{Source} \\
+\midrule
+Doorway clear width & 815\,mm &
+ADA 2010 Standards for Accessible Design \S404.2.3: door openings shall provide a clear width
+of 32\,in (815\,mm) minimum, measured between the face of the door and the stop with the door
+open 90\textdegree{}~\cite{ada}. ADA's own metric figure is used, not the
+32\,in\,$\rightarrow$\,812.8\,mm conversion. \\
+\addlinespace
+Wheelchair width & 650\,mm &
+ISO 7193:1985, \emph{Wheelchairs --- Maximum overall dimensions}, for chairs intended
+primarily for indoor use: 700\,mm maximum overall width, with the note that widths generally
+fall between 600 and 700\,mm. 650\,mm is the midpoint. \\
+\addlinespace
+Clearance per side & \textbf{82.5\,mm} & Derived: $(815 - 650)/2$. \\
+\addlinespace
+Corridor clear width & 2.20\,m & Design value. \\
+Handrail projection & 90\,mm & 50\,mm standoff plus 40\,mm diameter. \\
+Effective corridor width & 2.02\,m & Derived: $2.20 - 2 \times 0.09$. \\
+\bottomrule
+\end{tabular}
+\caption{Dimensional provenance. ISO 7193:1985 is \textbf{withdrawn}; it is cited throughout as
+the historical source of the 650\,mm figure and never as a current compliance claim.}
+\end{table}
+
+82.5\,mm is the right difficulty for a specific reason. ISO 7193 also calls for a free space of
+at least 50\,mm, and preferably 100\,mm, either side of the handrims. 82.5\,mm therefore sits
+deliberately between the minimum and the preferred figure: the doorway is neither trivial nor
+non-compliant, which is what makes the traversal a measure rather than a formality.
+
+\subsection{The benchmark is not adjustable}
+
+An earlier revision of this project widened the opening to 1.0\,m to make the corridor easier
+to steer through. That change was reverted, because an instrument whose reference value can be
+dialled is not an instrument: with a 1.0\,m opening the per-side clearance becomes 175\,mm and
+the reported numbers no longer mean what the standards table says they mean.
+
+The opening is now fixed at 815\,mm for every reported measurement. A practice mode is
+available via a \texttt{?door=} query parameter, clamped to the footprint diagonal of 1.0661\,m
+--- beyond that width the chair can rotate inside the opening without ever reaching a jamb, and
+the clearance metric stops measuring anything. Practice attempts are badged on screen, and the
+active width is emitted inside every result object, so a 175\,mm attempt cannot be mistaken for
+an 82.5\,mm one. This is the same discipline the project applies to data provenance: a derived
+quantity must be impossible to confuse with a measured one.
+
+\section{Architecture}
+
+\subsection{Geometry lives twice}
+
+The corridor, doorway and consult room exist as a list of analytic 2D line segments in the
+ground plane under \texttt{src/sim/}. Collision tests, clearances and every metric derive from
+that representation alone. The visible building under \texttt{src/view/} is generated
+\emph{from} the same segment list: walls are extruded from the world's wall faces, and the
+doorway reveal is placed from the jamb coordinates the simulation uses. The visible geometry
+therefore cannot drift from the measured geometry, because there is only one source for both.
+
+Two consequences follow, and both are enforced rather than merely intended:
+
+\begin{itemize}
+\item \textbf{The simulation never imports three.js.} A dedicated test
+(\texttt{src/sim/importBoundary.test.js}) fails if any module reachable from
+\texttt{src/sim/} acquires a dependency on the rendering library, directly or transitively.
+\item \textbf{The view reads, and never writes.} The camera and the intent cone read the
+interpolated pose; nothing in the rendering path writes state that the simulation reads.
+\end{itemize}
+
+The practical effect is that lighting, materials, tone mapping, post-processing and camera
+placement have no path to a number. This is the difference between a 3D scene and an instrument
+that happens to be rendered.
+
+\subsection{Reference frames}
+
+The simulation is expressed entirely in the ROS REP-103 convention --- $+X$ forward along the
+corridor, $+Y$ left, $+Z$ up, yaw counter-clockwise positive --- as plain numbers, and is
+converted to three.js coordinates in exactly one place, at render time. Confining the
+conversion to a single module means a sign error can only be made once.
+
+\section{Method}
+
+\subsection{Fixed timestep}
+
+Real elapsed time is banked into an accumulator and the simulation advances in constant
+$1/120$\,s steps, with the remainder carried to the next frame and exposed as an interpolation
+fraction. The renderer interpolates between the two most recent poses; it never integrates.
+Integrating a raw \texttt{requestAnimationFrame} delta would make the timestep a function of
+frame rate, and collision counts and path lengths would then depend on the machine the
+simulation ran on.
+
+The accumulator is clamped so that a stall --- a backgrounded tab, for example --- cannot
+produce a burst of catch-up steps. This clamp and frame-rate independence are separate
+guarantees that pull against each other: a stall longer than the clamp must discard time, or
+the simulation runs hundreds of steps in one frame. The system chooses to discard, and the
+clamp is tested explicitly rather than left implicit.
+
+\subsection{Footprint and pivot}
+
+The wheelchair footprint is tested as an \textbf{oriented rectangle} against the wall segments,
+returning both minimum distance and penetration depth. A capsule or circle is not adequate
+here: a wheelchair is not radially symmetric, and the entire task is 82.5\,mm of clearance per
+side, so a radially symmetric proxy either passes through walls or refuses to fit through the
+door.
+
+The chair pivots about its footprint centre, consistent with the skid-steer platform the
+avatar is modelled on. This is recorded as a deliberate choice rather than a default, because
+the pivot determines whether a corner of the frame clips a jamb, and the frame is the thing
+being measured.
+
+\subsection{The handrail is the limiting surface}
+
+Handrails are present in the corridor and the avatar stands 1.058\,m tall against a 0.90\,m
+rail, so contact between the two is physically possible. The rails are therefore part of the
+collision world, and the wall collision segments are inset by the rail projection of 90\,mm
+wherever a rail runs. Where the rail is interrupted, the segment reverts to the wall face.
+
+The doorway measurement is unaffected by this. ADA \S404.2.3 permits no projection into a
+door's clear opening width below 865\,mm, so the rails are interrupted across the opening and
+the clear width stays 815\,mm.
+
+\section{Graphics}
+
+\subsection{Procedural geometry}
+
+The entire building is generated in code; nothing is modelled by hand or downloaded. Walls are
+extruded panels with real thickness, which is what produces the reveal depth at the doorway and
+the corner geometry that ambient occlusion needs. Window apertures are cut above the sill, so
+that at every height the avatar can reach, the collision face remains a visible solid face.
+The wheelchair itself is assembled from primitives.
+
+\subsection{Materials}
+
+One shared standard material is instantiated per surface type, built flat first, with CC0
+texture maps applied once they load. Maps are \textbf{mean-normalised}: a shader patch divides
+the albedo map by its measured linear mean and the roughness map by its own, so that a map
+contributes spatial variation while the textured surface still averages exactly to its flat
+fallback value. Without this, loading a texture silently shifts a surface's overall brightness
+and invalidates any lighting tuning done before it.
+
+Albedo is interpreted in sRGB; roughness, normal and ambient-occlusion maps remain linear.
+A \texttt{?grey=1} query parameter skips texture loading entirely and renders the flat scene,
+which is also the fallback path if a texture fails to load.
+
+\subsection{Lighting}
+
+Lighting is entirely real-time; nothing is baked. The rig is specified in physical terms:
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lll}
+\toprule
+\textbf{Fixture} & \textbf{Type} & \textbf{Specification} \\
+\midrule
+Ceiling troughs ($\times 4$) & \texttt{RectAreaLight} & 1.20 $\times$ 0.30\,m, every 3.0\,m, 3000\,K \\
+Cove wash ($\times 2$) & \texttt{RectAreaLight} & Indirect uplight along one wall, 2700\,K, low \\
+End-window daylight & \texttt{DirectionalLight} & Low afternoon angle, 5200\,K --- \emph{the only shadow caster} \\
+Window fill ($\times 2$) & \texttt{RectAreaLight} & At each aperture, matched to its emissive sky plane \\
+Room task light & \texttt{RectAreaLight} & Over the consult-room seating, 3000\,K, low \\
+Practicals & Emissive meshes & Trough diffusers, sky planes, exit sign --- no real light \\
+\bottomrule
+\end{tabular}
+\caption{The lighting rig. Colour temperatures are stated in Kelvin and converted to linear
+RGB, rather than chosen by eye.}
+\end{table}
+
+Exactly one light casts shadows. This is a deliberate performance decision --- one caster is
+what keeps the frame budget predictable on unknown presentation hardware --- and also a
+compositional one: the corridor terminates in a window, and the eye is drawn down the corridor
+toward it. A soft environment contribution comes from a generated PMREM environment rather than
+a downloaded HDRI, so the project has no asset dependencies at all.
+
+The doorway is lit deliberately. The jamb reveal faces read brighter than the wall around them,
+with a soft contact shadow at the floor, because the viewer has to be able to see 82.5\,mm of
+clearance. This is a functional requirement of the instrument, not decoration.
+
+\subsection{Colour pipeline and post-processing}
+
+The scene renders in scene-linear space and is tone-mapped with AgX, with sRGB output. The
+post-processing chain, in order, is: render, ambient occlusion, bloom, a mild depth of field, a
+generated warm colour grade, vignette, grain, and antialiasing last. Bloom and depth of field
+operate before tone mapping, in linear HDR; the grade, vignette and grain operate after, in
+display-referred space. The whole chain can be disabled with \texttt{?post=0}, and the result
+is still acceptable.
+
+AgX compresses highlights aggressively, which has a practical consequence worth recording: a
+window intended to read as bright needs a substantially larger emissive gain than seems
+reasonable before tone mapping.
+
+\subsection{Camera and instrumentation}
+
+The camera is a rigid follow rig that reads the interpolated pose. Its arm is shortened against
+the \emph{world model} rather than against visible meshes, and never shortens below the swing
+radius plus a margin, so the camera remains horizontally outside every corner of the footprint
+at any heading and the subject cannot be cut by the near plane.
+
+Two scene elements are instrumentation rather than decoration:
+
+\begin{itemize}
+\item The \textbf{intent cone} draws the predicted path of the current command over the next
+two seconds as a flat ribbon on the floor, as wide as the footprint rather than as a centre
+line, so that it displays clearance. Where the predicted path would meet a wall it stops, and
+the stop is marked --- a cone drawn through a wall would be a false statement about the world,
+and a cone cut short at a jamb is what makes 82.5\,mm legible. The prediction uses the same
+kinematics and the same timestep as the simulation.
+\item The \textbf{top-down orthographic inset} shows the footprint, the wall lines, the doorway
+gap and the live minimum clearance. It is drawn in 2D rather than in the 3D scene, so the post
+chain can never touch the instrument and the text stays crisp. From a third-person camera it is
+the only reliable way to make eight centimetres legible.
+\end{itemize}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{figures/doorway-approach.png}
+\caption{Approaching the doorway. The telemetry panel reports live clearance to the named
+nearest surface; the orthographic inset, lower right, is the only reliable way to make
+82.5\,mm legible from a third-person camera. Handrails, dado band and the jamb reveal are all
+generated from the same segment list the clearance is measured against.}
+\end{figure}
+
+\section{What is measured}
+
+Each attempt emits a structured result carrying its own thresholds, timestep, world frame,
+doorway width and data provenance, so that the object documents how it was produced:
+
+\begin{itemize}
+\item \textbf{Time to clear} --- first non-zero command to the footprint being fully inside the
+room.
+\item \textbf{Collisions and near-misses} --- de-bounced, so one scrape is one event, with the
+near-miss threshold stated in the output rather than hidden in the source. Minimum clearance
+and maximum penetration are emitted alongside, so a reader can check the counts.
+\item \textbf{Path efficiency} --- distance travelled over the taut optimal path for the
+footprint centre.
+\item \textbf{Cues per metre}.
+\item \textbf{Hesitation} --- individual episodes and their median.
+\end{itemize}
+
+\subsection{A recorded attempt}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{figures/attempt-metrics.png}
+\caption{A completed traversal. Minimum clearance 0.071\,m at the far jamb, with all five
+metrics emitted and the session badged \textsc{synthetic commands} --- the provenance rule
+applied to the command stream, so a drill-driven attempt cannot be mistaken for a
+hardware-driven one.}
+\end{figure}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lll}
+\toprule
+\textbf{Metric} & \textbf{Value} & \textbf{Basis} \\
+\midrule
+Outcome & Entered the room & Footprint fully inside the room polygon \\
+Time to clear & 115.0\,s & First accepted motion to room entry \\
+Collisions & 0 & Near-misses within 0.05\,m: 0 \\
+Minimum clearance & 0.071\,m & At the far jamb \\
+Path efficiency & 1.69$\times$ & 14.23\,m travelled, 8.41\,m shortest legal path \\
+Cues per metre & 0.77 & 11 cues over 14.23\,m \\
+Hesitation (median) & 9.20\,s & 6 committed cues \\
+\bottomrule
+\end{tabular}
+\caption{One traversal, benchmark geometry.}
+\end{table}
+
+\textbf{How this attempt was produced, and what it does not show.} It was driven by scripted
+keyboard input in order to capture figures reproducibly, not by a person at the keyboard. The
+long dwells between commands are an artefact of that scripting. \emph{Time to clear},
+\emph{cues per metre} and \emph{hesitation} therefore describe the capture process rather than
+a driver, and only the geometric quantities --- minimum clearance, collisions, distance
+travelled and path efficiency --- should be read as meaningful here. Stating this is the point
+of emitting provenance with the result: the instrument records how a number was produced so
+that a reader does not have to guess.
+
+\section{Limitations}
+
+These are stated here rather than left to be discovered.
+
+\begin{itemize}
+\item \textbf{The avatar is chair-width but short.} Uniform scaling to chair \emph{width} does
+not produce chair \emph{length}: the avatar is 845\,mm long against ISO 7193's typical
+1100--1200\,mm for a real chair. Swing and path geometry therefore differ from a real
+wheelchair. The metrics are comparable across attempts on this rig; they are not directly
+comparable to published wheelchair figures.
+\item \textbf{650\,mm sits at the narrow end} of the ISO range for an indoor chair, which makes
+the task easier than reality rather than harder.
+\item \textbf{The optimal path treats the inflated jamb corner as a point rather than an arc},
+which biases the path-efficiency denominator a few centimetres long.
+\item \textbf{Walls do not stop the chair.} Collision is a measurement, not a constraint:
+contacts are recorded as faults, in the way the WST records them, rather than blocking motion.
+A driver could in principle shortcut the path-efficiency metric by cutting through a wall; a
+penalty or invalidation for penetrating attempts is the obvious next step.
+\item \textbf{A single doorway geometry is not a validated instrument.} Nothing here has been
+compared against scored WST attempts by real users, which is what validation would require.
+\end{itemize}
+
+\section{Future work}
+
+The camera is the largest outstanding item: the current rigid follow should be replaced by a
+quaternion arcball that can detach from the subject and inspect the space from any angle, with
+the orientation accumulated as a quaternion rather than recomputed through Euler angles, and
+roll locked while attached and permitted while detached. Beyond that: a custom GLSL shader on
+the jamb reveals driven by live clearance; recorded attempt replay, which the fixed timestep
+and the command-source abstraction already make possible; and a headless capture harness for
+measuring the image rather than judging it by eye.
+
+\begin{thebibliography}{9}
+\bibitem{ada} United States Access Board. \emph{ADA Standards for Accessible Design}, 2010.
+Section 404.2.3, Clear Width. \url{https://www.access-board.gov/ada/chapter/ch04/}
+\bibitem{wst} Wheelchair Skills Test, version 4.1. Shirley Ryan AbilityLab, RehabMeasures
+Instrument Directory.
+\bibitem{wstp} Interrater and intrarater reliability of the Wheelchair Skills Test version 4.2
+for powered wheelchairs. \emph{Disability and Rehabilitation}, 2016.
+\bibitem{interface} Nejati Javaremi, M., et al. The Interface Usage Skills Test: an open-source
+tool for quantitative evaluation in real time for clinicians and researchers.
+\emph{IEEE International Conference on Rehabilitation Robotics (ICORR)}, 2022.
+\bibitem{joystick} Joystick control strategies and performance during standardized driving
+tasks in expert and novice powered wheelchair users. \emph{Journal of NeuroEngineering and
+Rehabilitation}, vol.~8, 2011.
+\bibitem{iso} ISO 7193:1985, \emph{Wheelchairs --- Maximum overall dimensions}. Withdrawn;
+cited as the historical source of the 650\,mm figure only.
+\end{thebibliography}
+
+\end{document}

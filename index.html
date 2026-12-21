@@ -1,16 +1,12 @@
-<!doctype html><meta charset="utf-8"><title>Clearance</title>
-<style>html,body{margin:0;height:100%;background:#15110e;color:#f4efe7;font:14px/1.5 ui-monospace,monospace}#readout{position:fixed;top:14px;left:14px;white-space:pre}</style>
-<pre id="readout">booting…</pre>
-<script type="importmap">
-{"imports":{
-  "three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
-  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
-}}
-</script>
-<script type="module">
-import { REVISION } from 'three';
-import { DOOR_CLEAR_W, CHAIR_W, CLEARANCE } from './src/sim/constants.js';
-readout.textContent = `three r${REVISION}
-door ${DOOR_CLEAR_W} m   chair ${CHAIR_W} m   clearance ${(CLEARANCE * 1000).toFixed(1)} mm per side
-scene lands in A3`;
-</script>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Clearance — wheelchair doorway traversal</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
