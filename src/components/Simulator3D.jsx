@@ -64,6 +64,12 @@ const DOORWAY_WIDTH_M = Number.isFinite(asked)
   : DOORWAY_CLEAR_WIDTH_M
 // ?corner=1 adds the corner leg. The scored doorway does not move, but the building is not the benchmark's.
 const CORNER = params.get('corner') === '1'
+// The world is built once per page load, so switching course is a reload. Other flags carry over.
+const switchCourse = () => {
+  if (CORNER) params.delete('corner')
+  else params.set('corner', '1')
+  window.location.search = params
+}
 const IS_BENCHMARK = DOORWAY_WIDTH_M === DOORWAY_CLEAR_WIDTH_M && !CORNER
 const WORLD = IS_BENCHMARK ? CORRIDOR_WORLD : createCorridorWorld({ doorwayClearWidth: DOORWAY_WIDTH_M, corner: CORNER })
 
@@ -270,6 +276,7 @@ export default function Simulator3D({ camera = null, profile = null } = {}) {
         <button type="button" className="button" onClick={() => sim.inject('stale')}>Inject stale challenge</button>
         <button type="button" className="button" onClick={() => sim.inject('badmac')}>Inject forged MAC</button>
         <button type="button" className="button" onClick={() => sim.resetAttempt()}>Reset attempt</button>
+        <button type="button" className="button" onClick={switchCourse}>{CORNER ? 'Main corridor' : 'Corner course'}</button>
         <button type="button" className="button" onClick={toggleFullscreen}>{fullscreen ? 'Exit full screen' : 'Full screen'}</button>
       </div>
       <p className="hint">

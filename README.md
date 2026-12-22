@@ -59,7 +59,7 @@ agrees with the simulation to within 0.001 mm at every point sampled.
 
 ## Corner course
 
-**Open it with [`?corner=1`](https://mridhulsharma.github.io/460final/?corner=1&field=1).** A second
+**Press *Corner course* under the 3D view, or open it with [`?corner=1`](https://mridhulsharma.github.io/460final/?corner=1&field=1).** A second
 corridor turns left at the end of the first and finishes at an exit door. The scored doorway is
 unchanged, but attempts here are badged as practice and carry their own `world_id`.
 
