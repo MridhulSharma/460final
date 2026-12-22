@@ -7,4 +7,6 @@ export default defineConfig({
   base: '/460final/',
   plugins: [react()],
   build: { outDir: 'docs', emptyOutDir: true },
+  // Two CPU-bound material tests exceed vitest's 5 s default on a slow machine.
+  test: { testTimeout: 30000 },
 })

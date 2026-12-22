@@ -33,12 +33,12 @@ describe('corridor world', () => {
     expect(W.bounds.x0 + swingRadius()).toBeCloseTo(-0.267, 3)
   })
 
-  it('puts the doorway 7.50 m from spawn in the right-hand wall, 1.0 m clear', () => {
+  it('puts the doorway 7.50 m from spawn in the right-hand wall, 0.815 m clear', () => {
     const [j0, j1] = W.doorway.jambs
     expect((j0.x + j1.x) / 2).toBeCloseTo(7.5, 12)
-    expect(j1.x - j0.x).toBeCloseTo(1.0, 12)
+    expect(j1.x - j0.x).toBeCloseTo(0.815, 12)
     expect(j0.y).toBeLessThan(0) // right-hand = −Y in REP-103
-    expect(byId('jamb_far').a.x - byId('jamb_near').a.x).toBeCloseTo(1.0, 12)
+    expect(byId('jamb_far').a.x - byId('jamb_near').a.x).toBeCloseTo(0.815, 12)
     expect(Math.abs(byId('jamb_near').b.y - byId('jamb_near').a.y)).toBeCloseTo(0.12, 12)
   })
 
@@ -75,23 +75,23 @@ describe('corridor world', () => {
     }
   })
 
-  it('the door aperture for the footprint centre is exactly 2 × 175 mm', () => {
+  it('the door aperture for the footprint centre is exactly 2 × 82.5 mm', () => {
     expect(W.inscribedRadius).toBeCloseTo(0.325, 12)
-    expect(W.centreAperture.width).toBeCloseTo(0.35, 12)
+    expect(W.centreAperture.width).toBeCloseTo(0.165, 12)
     expect(W.centreAperture.width).toBeCloseTo(2 * DOORWAY_CLEARANCE_PER_SIDE_M, 12)
-    expect(W.centreAperture.x1 - W.centreAperture.x0).toBeCloseTo(0.35, 12)
+    expect(W.centreAperture.x1 - W.centreAperture.x0).toBeCloseTo(0.165, 12)
   })
 
   it('optimal path is the inscribed-circle taut path bending at the inflated near-jamb corner', () => {
     const [start, bend, goal] = W.optimalPath
     expect(start).toEqual({ x: 0, y: 0 })
-    expect(bend.x).toBeCloseTo(7.325, 12)
+    expect(bend.x).toBeCloseTo(7.4175, 12)
     expect(bend.y).toBeCloseTo(-0.685, 12)
     expect(goal.x).toBeCloseTo(7.5, 12)
     expect(goal.y).toBeCloseTo(-1.22 - 0.845 / 2, 12)
-    expect(Math.hypot(bend.x, bend.y)).toBeCloseTo(7.3570, 4)
-    expect(Math.hypot(goal.x - bend.x, goal.y - bend.y)).toBeCloseTo(0.9734, 4)
-    expect(W.optimalPathLength).toBeCloseTo(8.3303, 4)
+    expect(Math.hypot(bend.x, bend.y)).toBeCloseTo(7.4491, 4)
+    expect(Math.hypot(goal.x - bend.x, goal.y - bend.y)).toBeCloseTo(0.9610, 4)
+    expect(W.optimalPathLength).toBeCloseTo(8.4101, 4)
     expect(W.straightLineFloor).toBeCloseTo(7.6777, 4)
     expect(W.optimalPathLength).toBeGreaterThan(W.straightLineFloor)
     // The final leg passes through the centre aperture.

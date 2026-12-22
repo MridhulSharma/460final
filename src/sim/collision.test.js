@@ -62,17 +62,17 @@ describe('against the corridor world', () => {
     expect(r.penetration).toBe(0)
   })
 
-  it('a centred, square avatar in the door reveal has exactly 175 mm to each jamb', () => {
+  it('a centred, square avatar in the door reveal has exactly 82.5 mm to each jamb', () => {
     const r = checkPose({ x: 7.5, y: -1.16, heading: DOWN }, W)
     expect(r.penetration).toBe(0)
-    expect(r.clearance).toBeCloseTo(0.175, 12)
+    expect(r.clearance).toBeCloseTo(0.0825, 12)
     // The rail ends flush with the jambs, so a rail end can tie with the jamb face.
     expect(r.nearestId).toMatch(/^(jamb_|rail_right_)/)
   })
 
   it('a skewed avatar in the reveal penetrates a jamb, and depth is reported', () => {
-    // Strikes from ~34.8° (measured with checkPose at this pose, 1.0 m opening). That is well
-    // before the centre cross-section, 0.650 / cos θ, exceeds 1.0 m (~49.5°): the footprint's
+    // Strikes from ~21.4° (measured with checkPose at this pose, 0.815 m opening). That is well
+    // before the centre cross-section, 0.650 / cos θ, exceeds 0.815 m (~37.1°): the footprint's
     // edges shift sideways across the 0.21 m depth of rail return plus jamb. At 40° the first
     // surface struck is the rail return, which sits flush with the jamb face.
     const r = checkPose({ x: 7.5, y: -1.16, heading: DOWN + (40 * Math.PI) / 180 }, W)

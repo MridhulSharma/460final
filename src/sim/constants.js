@@ -51,13 +51,11 @@ export const PRACTICE_DOORWAY_WIDTH_M = 1.0
 export const AVATAR_WIDTH_M = 0.65
 
 /**
- * Per-side clearance at the doorway: 175 mm.
+ * Per-side clearance at the doorway: 82.5 mm.
  *
  * ISO 7193:1985 calls for a free space of at least 50 mm, and preferably
- * 100 mm, on both sides of the handrims. 175 mm exceeds the preferred 100 mm:
- * the margin is chosen to ease steering, not to sit at the standard's edge.
- * The doorway is still a measure because a skewed approach can strike a jamb
- * (see DOORWAY_CLEAR_WIDTH_M).
+ * 100 mm, on both sides of the handrims. 82.5 mm clears the minimum and falls
+ * short of the preferred 100 mm (see DOORWAY_CLEAR_WIDTH_M).
  */
 export const DOORWAY_CLEARANCE_PER_SIDE_M = (DOORWAY_CLEAR_WIDTH_M - AVATAR_WIDTH_M) / 2 // 0.0825 — the benchmark
 

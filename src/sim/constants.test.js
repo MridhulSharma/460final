@@ -3,12 +3,13 @@ import * as C from './constants.js'
 
 describe('constants', () => {
   it('doorway is ADA 815 mm (answers §7 overrides the handoff 0.81 m)', () => {
-    expect(C.DOORWAY_CLEAR_WIDTH_M).toBe(1.0)
+    expect(C.DOORWAY_CLEAR_WIDTH_M).toBe(0.815)
   })
 
-  it('per-side doorway clearance is 175 mm, above ISO 7193 preferred 100 mm, chosen to ease steering', () => {
-    expect(C.DOORWAY_CLEARANCE_PER_SIDE_M).toBeCloseTo(0.175, 12)
-    expect(C.DOORWAY_CLEARANCE_PER_SIDE_M).toBeGreaterThan(0.1)
+  it('per-side doorway clearance is 82.5 mm: above the ISO 7193 minimum of 50 mm, below its preferred 100 mm', () => {
+    expect(C.DOORWAY_CLEARANCE_PER_SIDE_M).toBeCloseTo(0.0825, 12)
+    expect(C.DOORWAY_CLEARANCE_PER_SIDE_M).toBeGreaterThan(0.05)
+    expect(C.DOORWAY_CLEARANCE_PER_SIDE_M).toBeLessThan(0.1)
   })
 
   it('avatar scale maps the 140 mm chassis to 0.650 m, folded into one STL factor', () => {
