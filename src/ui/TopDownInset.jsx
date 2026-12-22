@@ -12,7 +12,8 @@ const PAD = 0.3
 const toSvg = (p) => `${p.x.toFixed(4)},${(-p.y).toFixed(4)}`
 
 export default function TopDownInset({ world, pose, clearance, large = false }) {
-  const ys = [world.bounds.wallY, ...world.room.map((p) => p.y)]
+  const { leg } = world
+  const ys = [leg?.y1 ?? world.bounds.wallY, ...world.room.map((p) => p.y)]
   const x0 = world.bounds.x0 - PAD
   const x1 = world.bounds.x1 + PAD
   const yTop = -Math.max(...ys) - PAD
@@ -27,6 +28,7 @@ export default function TopDownInset({ world, pose, clearance, large = false }) 
       <svg viewBox={`${x0} ${yTop} ${x1 - x0} ${yBot - yTop}`} role="img" aria-label={summary} preserveAspectRatio="xMidYMid meet">
         <polygon className="plan__room" points={world.room.map(toSvg).join(' ')} />
         <rect className="plan__room" x={world.bounds.x0} y={-world.bounds.wallY} width={world.bounds.x1 - world.bounds.x0} height={2 * world.bounds.wallY} />
+        {leg && <rect className="plan__room" x={leg.x0} y={-leg.y1} width={leg.x1 - leg.x0} height={leg.y1 - leg.y0} />}
         {world.wallFaces.map((s) => <line key={s.id} className="plan__face" x1={s.a.x} y1={-s.a.y} x2={s.b.x} y2={-s.b.y} />)}
         {world.segments.map((s) => (
           <line key={s.id} className={s.kind.startsWith('handrail') ? 'plan__rail' : 'plan__wall'} x1={s.a.x} y1={-s.a.y} x2={s.b.x} y2={-s.b.y} />

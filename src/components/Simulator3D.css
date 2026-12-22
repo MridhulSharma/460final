@@ -62,6 +62,9 @@
   pointer-events: none;
 }
 
+/* The corner course is nearly square in plan; keep the inset clear of the view. */
+.sim3d__inset svg { max-height: 200px; }
+
 .sim3d__controls { margin-top: 0.75rem; flex-wrap: wrap; }
 
 /* Plan view (also the 2D fallback). */

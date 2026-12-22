@@ -360,7 +360,7 @@ export function buildingBox(world) {
     x0: world.bounds.x0 - t,
     x1: world.bounds.x1 + t,
     y0: room.y0 - t,
-    y1: world.bounds.wallY + t,
+    y1: (world.leg?.y1 ?? world.bounds.wallY) + t,
     z0: 0,
     z1: Math.max(CEILING_HEIGHT_M, ROOM_CEILING_HEIGHT_M) + TROUGH_M.depth + 0.02,
   }
@@ -449,7 +449,7 @@ export function buildLighting(world, corridor) {
   // Cove wash ×2: a concealed linear uplight high on the LEFT wall (+Y), aimed up and into the wall
   // so it washes the upper wall and the ceiling edge. Two runs, each half the corridor.
   const { x0, x1, wallY } = world.bounds
-  const runLen = (x1 - x0) / 2
+  const runLen = ((world.leg?.x0 ?? x1) - x0) / 2 // the left wall stops where the corner leg opens
   const coveFacing = v3(rosToThree({ x: 0, y: 0.55, z: 0.84 })).normalize() // toward +Y (wall) and up
   for (let i = 0; i < 2; i += 1) {
     lights.push(rectLight({

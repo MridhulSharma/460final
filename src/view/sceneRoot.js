@@ -23,6 +23,7 @@ import {
   WebGLRenderer,
 } from 'three'
 import { buildCorridor, disposeCorridor } from './corridor.js'
+import { createExitDoor } from './exitDoor.js'
 import { createAvatarProxy } from './chairView.js'
 import { FOV_DEG, NEAR_M, createFollowRig } from './cameraRig.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
@@ -58,6 +59,11 @@ export function buildScene(world) {
     surface: s.wall, reveal: s.reveal, architrave: s.reveal, floor: s.floor, skirting: s.skirting, dado: s.dado,
     ceiling: s.ceiling, recess: s.recess, door: s.door, rail: s.rail, grid: s.grid, frame: s.frame, trim: s.skirting, diffuser,
   })
+  if (world.leg) {
+    const exit = createExitDoor(world, s)
+    corridor.add(exit.object)
+    corridor.userData.ownedMaterials.push(...exit.materials)
+  }
   applyWorldUVs(corridor)
   scene.add(corridor)
 

@@ -62,7 +62,10 @@ const EPS = 1e-3
 /** Window frame section (view only): 60 mm face, 70 mm deep; mullions 50 mm. Typical aluminium. */
 export const WINDOW_FRAME_M = Object.freeze({ width: 0.06, depth: 0.07, mullion: 0.05 })
 
-/** Axis-aligned free space of the world: corridor, door reveal, room. Strict interior. */
+/** Width of wall the exit door and its frame cover at the end of the corner leg. */
+export const EXIT_DOOR_OPENING_M = DOOR_LEAF_M + 2 * ARCHITRAVE_M.width
+
+/** Axis-aligned free space of the world: corridor, door reveal, room, corner leg. Strict interior. */
 export function makeFreeSpace(world) {
   const { x0, x1, wallY } = world.bounds
   const [jA, jB] = world.doorway.jambs
@@ -70,7 +73,8 @@ export function makeFreeSpace(world) {
   const inRect = (p, r) => p.x > r.x0 && p.x < r.x1 && p.y > r.y0 && p.y < r.y1
   const corridor = { x0, x1, y0: -wallY, y1: wallY }
   const reveal = { x0: jA.x, x1: jB.x, y0: room.y1 - EPS, y1: -wallY + EPS }
-  return (p) => inRect(p, corridor) || inRect(p, reveal) || inRect(p, room)
+  const leg = world.leg && { ...world.leg, y0: world.leg.y0 - EPS }
+  return (p) => inRect(p, corridor) || inRect(p, reveal) || inRect(p, room) || (leg ? inRect(p, leg) : false)
 }
 
 export function roomRect(world) {
@@ -95,6 +99,13 @@ export function troughLayout(world) {
   })
 }
 
+/** Troughs along the corner leg, on the corridor's ceiling grid so the tees run through the corner. */
+export function legTroughLayout({ leg }) {
+  if (!leg) return []
+  const cx = (leg.x0 + leg.x1) / 2 + 0.1
+  return [3.3, 3.3 + TROUGH_M.spacing].map((cy, i) => ({ id: `trough_leg_${i}`, cx, cy, x0: cx - TROUGH_M.width / 2, x1: cx + TROUGH_M.width / 2, y0: cy - TROUGH_M.length / 2, y1: cy + TROUGH_M.length / 2 }))
+}
+
 /** The room task-light housing: its long side runs across the room (along Y), over the couch. */
 export function roomTaskLightRect() {
   const { x, y, length, width } = ROOM_TASK_LIGHT
@@ -114,7 +125,7 @@ function solidNormal(seg, isFree) {
 const neg = (n) => ({ x: -n.x, y: -n.y })
 
 /** The part of a segment between distances s0 and s1 along it. */
-function subSegment(seg, s0, s1, id) {
+export function subSegment(seg, s0, s1, id) {
   const len = Math.hypot(seg.b.x - seg.a.x, seg.b.y - seg.a.y)
   const ux = (seg.b.x - seg.a.x) / len
   const uy = (seg.b.y - seg.a.y) / len
@@ -122,7 +133,7 @@ function subSegment(seg, s0, s1, id) {
 }
 
 /** A box whose inner face lies on a ground segment, extruded `thickness` along `normal`. */
-function wallBox(seg, normal, thickness, z0, z1, material, tag = 'solid') {
+export function wallBox(seg, normal, thickness, z0, z1, material, tag = 'solid') {
   const dx = seg.b.x - seg.a.x
   const dy = seg.b.y - seg.a.y
   const length = Math.hypot(dx, dy)
@@ -364,7 +375,10 @@ export function buildCorridor(world, materials) {
   // mats.reveal, so the opening reads by luminance contrast at every height (handoff_sim §9, the
   // reveal decision). BoxGeometry groups: 0 = local +X (segment end b), 1 = local −X (end a), 3 = −Y.
   const atJamb = (p) => [jA, jB].some((j) => Math.abs(p.x - j.x) < 1e-9 && Math.abs(p.y - j.y) < WALL_THICKNESS_M + 1e-9)
-  for (const face of world.wallFaces) {
+  for (const wallFace of world.wallFaces) {
+    // At the inside corner the left wall's end face is the first WALL_THICKNESS_M of the leg's inner
+    // wall, so that wall's box starts behind it.
+    const face = wallFace.id === 'face_leg_inner' ? subSegment(wallFace, WALL_THICKNESS_M, world.leg.y1 - world.leg.y0, wallFace.id) : wallFace
     const m = wallBox(face, solidNormal(face, isFree), WALL_THICKNESS_M, 0, CEILING_HEIGHT_M, mats.surface)
     if (mats.reveal !== mats.surface && (atJamb(face.a) || atJamb(face.b))) {
       m.material = [0, 1, 2, 3, 4, 5].map((g) => ((g === 0 && atJamb(face.b)) || (g === 1 && atJamb(face.a)) ? mats.reveal : mats.surface))
@@ -382,14 +396,21 @@ export function buildCorridor(world, materials) {
       else if (seg.id === 'room_wall_back') walls.add(wallWithAperture(seg, n, WALL_THICKNESS_M, 0, top, ROOM_WINDOW_M, mats.surface, mats.frame, 1))
       else walls.add(wallBox(seg, n, WALL_THICKNESS_M, 0, top, mats.surface))
     } else if (seg.kind === 'handrail') {
-      const side = Math.sign((seg.a.y + seg.b.y) / 2) // the wall is on the far side from the centreline
-      group.add(railMesh(seg, { x: 0, y: side }, HANDRAIL_HEIGHT_M, mats.rail))
+      // The wall is on the far side from the centreline of the corridor, or of the leg.
+      const wallSide = seg.a.x === seg.b.x
+        ? { x: Math.sign(seg.a.x - (world.leg.x0 + world.leg.x1) / 2), y: 0 }
+        : { x: 0, y: Math.sign(seg.a.y) }
+      group.add(railMesh(seg, wallSide, HANDRAIL_HEIGHT_M, mats.rail))
     } else if (seg.kind === 'handrail_return') {
       // A short bracket from the rail end back to the wall, its corridor-side face on the segment.
       const len = Math.hypot(seg.b.x - seg.a.x, seg.b.y - seg.a.y)
-      const m = new Mesh(new BoxGeometry(HANDRAIL_DIAMETER_M, HANDRAIL_DIAMETER_M, len), mats.rail)
+      const D = HANDRAIL_DIAMETER_M
+      const alongX = seg.a.y === seg.b.y // the leg's return; the door returns run along Y
+      const m = new Mesh(alongX ? new BoxGeometry(len, D, D) : new BoxGeometry(D, D, len), mats.rail)
       const towardSolid = seg.id.includes('near') ? -1 : 1
-      const c = rosToThree({ x: seg.a.x + (towardSolid * HANDRAIL_DIAMETER_M) / 2, y: (seg.a.y + seg.b.y) / 2, z: HANDRAIL_HEIGHT_M })
+      const c = rosToThree(alongX
+        ? { x: (seg.a.x + seg.b.x) / 2, y: seg.a.y + D / 2, z: HANDRAIL_HEIGHT_M }
+        : { x: seg.a.x + (towardSolid * D) / 2, y: (seg.a.y + seg.b.y) / 2, z: HANDRAIL_HEIGHT_M })
       m.position.set(c.x, c.y, c.z)
       m.name = seg.id
       m.userData = { solid: true, segmentId: seg.id }
@@ -407,12 +428,23 @@ export function buildCorridor(world, materials) {
   // Long corridor walls: the avatar is held 0.09 m off them by the rail, so trim may stand proud.
   for (const face of world.wallFaces) {
     const toFree = neg(solidNormal(face, isFree))
-    trim.add(trimBox({ ...face, id: `${face.id}_skirting` }, face.id, toFree, SKIRTING_M.proud, 0, SKIRTING_M.height, mats.skirting))
-    trim.add(trimBox({ ...face, id: `${face.id}_dado` }, face.id, toFree, DADO_M.proud, DADO_M.bottom, DADO_M.bottom + DADO_M.height, mats.dado))
+    // At the inside corner the left wall's trim runs on by its own depth to meet the leg's.
+    const to = (proud) => (world.leg && face.id === 'face_left' ? { ...face, b: { x: face.b.x + proud, y: face.b.y } } : face)
+    trim.add(trimBox({ ...to(SKIRTING_M.proud), id: `${face.id}_skirting` }, face.id, toFree, SKIRTING_M.proud, 0, SKIRTING_M.height, mats.skirting))
+    trim.add(trimBox({ ...to(DADO_M.proud), id: `${face.id}_dado` }, face.id, toFree, DADO_M.proud, DADO_M.bottom, DADO_M.bottom + DADO_M.height, mats.dado))
   }
   // Walls whose face is itself a collision surface: flush bands only.
   for (const seg of world.segments.filter((s) => s.kind === 'wall')) {
     const toFree = neg(solidNormal(seg, isFree))
+    if (seg.id === 'leg_end_wall') {
+      // Both bands stop either side of the exit door (exitDoor.js).
+      const len = seg.b.x - seg.a.x
+      for (const [s0, s1, k] of [[0, (len - EXIT_DOOR_OPENING_M) / 2, 'a'], [(len + EXIT_DOOR_OPENING_M) / 2, len, 'b']]) {
+        trim.add(trimBox(subSegment(seg, s0, s1, `${seg.id}_skirting_${k}`), seg.id, toFree, FLUSH_TRIM_PROUD_M, 0, SKIRTING_M.height, mats.skirting))
+        trim.add(trimBox(subSegment(seg, s0, s1, `${seg.id}_dado_${k}`), seg.id, toFree, FLUSH_TRIM_PROUD_M, DADO_M.bottom, DADO_M.bottom + DADO_M.height, mats.dado))
+      }
+      continue
+    }
     trim.add(trimBox({ ...seg, id: `${seg.id}_skirting` }, seg.id, toFree, FLUSH_TRIM_PROUD_M, 0, SKIRTING_M.height, mats.skirting))
     if (seg.id === 'back_wall') {
       trim.add(trimBox({ ...seg, id: `${seg.id}_dado` }, seg.id, toFree, FLUSH_TRIM_PROUD_M, DADO_M.bottom, DADO_M.bottom + DADO_M.height, mats.dado))
@@ -448,6 +480,7 @@ export function buildCorridor(world, materials) {
     corridor: { x0, x1, y0: -wallY, y1: wallY },
     reveal: { x0: jA.x, x1: jB.x, y0: room.y1, y1: -wallY },
     room,
+    ...(world.leg && { leg: world.leg }),
   }
   for (const [name, rect] of Object.entries(rects)) {
     const f = horizontalPlane(rect, 0, true, mats.floor, `floor_${name}`)
@@ -474,12 +507,19 @@ export function buildCorridor(world, materials) {
   ceiling.add(teeGrid(rects.corridor, troughs, CEILING_HEIGHT_M, troughs[0].x0, half, mats.grid, 'tees_corridor'))
   ceiling.add(teeGrid(room, [task], ROOM_CEILING_HEIGHT_M, room.x0, room.y0, mats.grid, 'tees_room'))
 
+  const legTroughs = legTroughLayout(world)
+  if (world.leg) {
+    ceiling.add(holedCeiling(world.leg, legTroughs, CEILING_HEIGHT_M, mats.ceiling, 'ceiling_leg'))
+    ceiling.add(teeGrid(world.leg, legTroughs, CEILING_HEIGHT_M, troughs[0].x0, half, mats.grid, 'tees_leg'))
+    for (const t of legTroughs) ceiling.add(housing(t, CEILING_HEIGHT_M, mats))
+  }
+
   // Hand the apertures to the lighting rig: it places glazing, sky planes and window fill from these.
   group.userData.apertures = {
     end: walls.getObjectByName('end_wall').userData.aperture,
     room: walls.getObjectByName('room_wall_back').userData.aperture,
   }
-  group.userData.housings = [...troughs, task]
+  group.userData.housings = [...troughs, ...legTroughs, task]
   group.userData.railY = railY
   return group
 }

@@ -97,6 +97,8 @@ export const CORRIDOR_EFFECTIVE_WIDTH_M = CORRIDOR_CLEAR_WIDTH_M - 2 * HANDRAIL_
 // ---------------------------------------------------------------------------------------------
 
 export const CORRIDOR_LENGTH_M = 12.0
+/** Second leg of the ?corner=1 course, from the corridor's left wall face. A layout choice, not a sourced figure. */
+export const CORNER_LEG_LENGTH_M = 6.0
 export const CEILING_HEIGHT_M = 2.7
 /** Doorway centre, measured along +X from spawn. Right-hand wall (−Y side). */
 export const DOORWAY_CENTRE_X_M = 7.5

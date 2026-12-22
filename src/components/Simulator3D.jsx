@@ -56,12 +56,15 @@ function readout(view, pose) {
 // Benchmark geometry unless ?door=<metres> asks for practice, clamped to a width where
 // a jamb is still reachable. Practice attempts are badged; the width travels with every
 // emitted result, so a 175 mm run cannot be read as an 82.5 mm one.
-const asked = Number.parseFloat(new URLSearchParams(globalThis.location?.search ?? '').get('door'))
+const params = new URLSearchParams(globalThis.location?.search ?? '')
+const asked = Number.parseFloat(params.get('door'))
 const DOORWAY_WIDTH_M = Number.isFinite(asked)
   ? Math.min(Math.max(asked, DOORWAY_CLEAR_WIDTH_M), PRACTICE_DOORWAY_MAX_M)
   : DOORWAY_CLEAR_WIDTH_M
-const IS_BENCHMARK = DOORWAY_WIDTH_M === DOORWAY_CLEAR_WIDTH_M
-const WORLD = IS_BENCHMARK ? CORRIDOR_WORLD : createCorridorWorld({ doorwayClearWidth: DOORWAY_WIDTH_M })
+// ?corner=1 adds the corner leg. The scored doorway does not move, but the building is not the benchmark's.
+const CORNER = params.get('corner') === '1'
+const IS_BENCHMARK = DOORWAY_WIDTH_M === DOORWAY_CLEAR_WIDTH_M && !CORNER
+const WORLD = IS_BENCHMARK ? CORRIDOR_WORLD : createCorridorWorld({ doorwayClearWidth: DOORWAY_WIDTH_M, corner: CORNER })
 
 export default function Simulator3D({ camera = null, profile = null } = {}) {
   const headingId = useId()
@@ -175,7 +178,7 @@ export default function Simulator3D({ camera = null, profile = null } = {}) {
         <h2 id={headingId}>3D clinic corridor</h2>
         {!IS_BENCHMARK && (
           <p className="sim3d__practice">
-            Practice · {Math.round(DOORWAY_WIDTH_M * 1000)} mm opening · not comparable to benchmark attempts
+            Practice · {Math.round(DOORWAY_WIDTH_M * 1000)} mm opening{CORNER && ' · corner course'} · not comparable to benchmark attempts
           </p>
         )}
         <ConfidenceRing camera={camera} profile={profile} commandActive={commandActive}>

@@ -23,6 +23,7 @@
 import {
   AVATAR_LENGTH_M,
   AVATAR_WIDTH_M,
+  CORNER_LEG_LENGTH_M,
   CORRIDOR_CLEAR_WIDTH_M,
   CORRIDOR_LENGTH_M,
   DOORWAY_CENTRE_X_M,
@@ -50,8 +51,12 @@ function deepFreeze(o) {
   return Object.freeze(o)
 }
 
-/** Build the corridor world. Pure and deterministic: same constants, same world, every machine. */
-export function createCorridorWorld({ doorwayClearWidth = DOORWAY_CLEAR_WIDTH_M } = {}) {
+/**
+ * Build the corridor world. Pure and deterministic: same constants, same world, every machine.
+ * `corner` adds a second leg turning toward +Y at the end wall. It is opt-in, so the benchmark world
+ * is unchanged; the doorway, room, spawn and optimal path are the same in both.
+ */
+export function createCorridorWorld({ doorwayClearWidth = DOORWAY_CLEAR_WIDTH_M, corner = false } = {}) {
   const x0 = -SPAWN_SETBACK_M // back wall
   const x1 = x0 + CORRIDOR_LENGTH_M // end wall (window)
   const wallY = CORRIDOR_CLEAR_WIDTH_M / 2 // wall faces at ±1.10
@@ -63,11 +68,17 @@ export function createCorridorWorld({ doorwayClearWidth = DOORWAY_CLEAR_WIDTH_M 
   const roomX0 = DOORWAY_CENTRE_X_M - ROOM_WIDTH_ALONG_CORRIDOR_M / 2
   const roomX1 = DOORWAY_CENTRE_X_M + ROOM_WIDTH_ALONG_CORRIDOR_M / 2
 
+  // The corner leg: the corridor's own width, its outer wall in line with the end wall. The left wall
+  // and rail stop where it opens; the inner rail carries on round the corner without a break.
+  const leg = corner ? { x0: x1 - CORRIDOR_CLEAR_WIDTH_M, x1, y0: wallY, y1: wallY + CORNER_LEG_LENGTH_M } : null
+  const legRailInner = leg && leg.x0 + HANDRAIL_PROJECTION_M
+  const legRailOuter = leg && leg.x1 - HANDRAIL_PROJECTION_M
+
   // Every surface the footprint can touch. Order is fixed so results are reproducible.
   const segments = [
     seg('back_wall', 'wall', x0, -wallY, x0, wallY),
     seg('end_wall', 'wall', x1, -wallY, x1, wallY),
-    seg('rail_left', 'handrail', x0, railY, x1, railY),
+    seg('rail_left', 'handrail', x0, railY, leg ? legRailInner : x1, railY),
     seg('rail_right_near', 'handrail', x0, -railY, jambL, -railY),
     seg('rail_right_near_return', 'handrail_return', jambL, -railY, jambL, -wallY),
     seg('jamb_near', 'jamb', jambL, -wallY, jambL, roomTop),
@@ -79,14 +90,24 @@ export function createCorridorWorld({ doorwayClearWidth = DOORWAY_CLEAR_WIDTH_M 
     seg('room_wall_near', 'wall', roomX0, roomTop, roomX0, roomBottom),
     seg('room_wall_back', 'wall', roomX0, roomBottom, roomX1, roomBottom),
     seg('room_wall_far', 'wall', roomX1, roomBottom, roomX1, roomTop),
+    ...(leg ? [
+      seg('rail_leg_inner', 'handrail', legRailInner, railY, legRailInner, leg.y1),
+      seg('rail_leg_outer', 'handrail', legRailOuter, leg.y0, legRailOuter, leg.y1),
+      seg('rail_leg_outer_return', 'handrail_return', leg.x1, leg.y0, legRailOuter, leg.y0),
+      seg('leg_end_wall', 'wall', leg.x0, leg.y1, leg.x1, leg.y1),
+    ] : []),
   ]
 
   // Wall faces for the renderer. The long-wall faces sit behind the rails and are not collision
   // surfaces; the renderer draws walls here and rails at the rail line.
   const wallFaces = [
-    seg('face_left', 'wall_face', x0, wallY, x1, wallY),
+    seg('face_left', 'wall_face', x0, wallY, leg ? leg.x0 : x1, wallY),
     seg('face_right_near', 'wall_face', x0, -wallY, jambL, -wallY),
     seg('face_right_far', 'wall_face', jambR, -wallY, x1, -wallY),
+    ...(leg ? [
+      seg('face_leg_inner', 'wall_face', leg.x0, leg.y0, leg.x0, leg.y1),
+      seg('face_leg_outer', 'wall_face', leg.x1, leg.y0, leg.x1, leg.y1),
+    ] : []),
   ]
 
   const room = [
@@ -125,11 +146,12 @@ export function createCorridorWorld({ doorwayClearWidth = DOORWAY_CLEAR_WIDTH_M 
   const straightLineFloor = Math.hypot(goal.x - spawn.x, goal.y - spawn.y)
 
   return deepFreeze({
-    id: 'corridor-v1',
+    id: leg ? 'corridor-v1-corner' : 'corridor-v1',
     frame: 'REP-103',
     spawn,
     footprint: { length: AVATAR_LENGTH_M, width: AVATAR_WIDTH_M },
     bounds: { x0, x1, wallY, railY },
+    ...(leg && { leg }),
     doorway: {
       centreX: DOORWAY_CENTRE_X_M,
       clearWidth: doorwayClearWidth,
