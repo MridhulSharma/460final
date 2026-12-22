@@ -249,6 +249,7 @@ export function buildProceduralSet(slug, size = PROCEDURAL_SIZE) {
 export const SURFACES = Object.freeze({
   floor: Object.freeze({ hex: 0xa39a8e, roughness: 0.35, set: 'terrazzo_tiles', normalScale: 0.5 }),
   skirting: Object.freeze({ hex: 0x6b6359, roughness: 0.4, set: 'terrazzo_tiles', normalScale: 0.5 }),
+  shadowGap: Object.freeze({ hex: 0x16130f, roughness: 0.9 }), // the recess under the skirting
   wall: Object.freeze({ hex: 0xb5ada1, roughness: 0.65, set: 'beige_wall_001', normalScale: 0.6 }),
   reveal: Object.freeze({ hex: JAMB_LINING_HEX, roughness: 0.65, set: 'beige_wall_001', normalScale: 0.6 }),
   ceiling: Object.freeze({ hex: 0xe4e1da, roughness: 0.85, set: 'beige_wall_002', normalScale: 0.8 }),

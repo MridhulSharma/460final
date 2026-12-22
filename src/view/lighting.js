@@ -309,8 +309,14 @@ export function skyMean(at, ap, n = 48) {
 }
 
 /**
+ * Linear tint on the window fill. The planes show the warm horizon, but most of the light a window
+ * admits comes from the bluer sky above it. Set by eye, for a visible split against the 3000 K troughs.
+ */
+const SKYLIGHT_TINT = Object.freeze([0.42, 0.6, 1.0])
+
+/**
  * Window fill, re-matched to the gradient (I-20). COLOUR: the chromaticity of what the aperture shows
- * (its mean linear radiance, normalised to the largest channel). LEVEL: held at the luminous output
+ * (its mean linear radiance × SKYLIGHT_TINT, normalised to the largest channel). LEVEL: held at the luminous output
  * the 5a rig was tuned at (windowFill × luminance of the old flat SKY_HEX), for both windows. Scaling
  * by the sky's brightness instead would tie the room's light to the horizon gain (and drop the room
  * fill 2.6 → 1.5); levels are re-tuned by measurement, not as a side effect of the sky.
@@ -318,8 +324,9 @@ export function skyMean(at, ap, n = 48) {
  */
 export function windowFillColour(at, ap) {
   const mean = skyMean(at, ap)
-  const peak = Math.max(...mean)
-  const color = new Color().setRGB(mean[0] / peak, mean[1] / peak, mean[2] / peak, LinearSRGBColorSpace)
+  const cool = mean.map((c, k) => c * SKYLIGHT_TINT[k])
+  const peak = Math.max(...cool)
+  const color = new Color().setRGB(cool[0] / peak, cool[1] / peak, cool[2] / peak, LinearSRGBColorSpace)
   const old = new Color(SKY_HEX)
   const tuned = LIGHT_LEVELS.windowFill * luminance709([old.r, old.g, old.b])
   return { color, intensity: tuned / luminance709([color.r, color.g, color.b]), mean }

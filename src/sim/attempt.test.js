@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Attempt } from './attempt.js'
-import { CORRIDOR_WORLD as W } from './worldModel.js'
+import { CORRIDOR_WORLD as W, createCorridorWorld } from './worldModel.js'
 import { checkPose } from './collision.js'
 
 const go = (tMs, linear = 0.3) => ({ tMs, accepted: true, taskState: 'manual', linear, angular: 0, stop: false })
@@ -52,6 +52,15 @@ describe('Attempt lifecycle', () => {
     a.command(go(30))
     expect(a.state).toBe('running')
     expect(a.startedMs).toBe(30)
+  })
+
+  it('every result carries the doorway width it was measured against', () => {
+    for (const width of [0.815, 1.0]) {
+      const a = new Attempt({ world: createCorridorWorld({ doorwayClearWidth: width }) })
+      a.arm()
+      a.command(go(0))
+      expect(a.reset(10).doorway_clear_width_m).toBe(width)
+    }
   })
 
   it('emits exactly once, on room entry, with self-describing provenance', () => {

@@ -56,7 +56,7 @@ export function buildScene(world) {
   const s = createSurfaceMaterials()
   const diffuser = diffuserMaterial()
   const corridor = buildCorridor(world, {
-    surface: s.wall, reveal: s.reveal, architrave: s.reveal, floor: s.floor, skirting: s.skirting, dado: s.dado,
+    surface: s.wall, reveal: s.reveal, architrave: s.reveal, floor: s.floor, skirting: s.skirting, gap: s.shadowGap, dado: s.dado,
     ceiling: s.ceiling, recess: s.recess, door: s.door, rail: s.rail, grid: s.grid, frame: s.frame, trim: s.skirting, diffuser,
   })
   if (world.leg) {

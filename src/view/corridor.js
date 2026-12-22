@@ -59,6 +59,8 @@ import {
 import { rosToThree } from './frame.js'
 
 const EPS = 1e-3
+/** Shadow gap (view only): skirtings stand off the floor by 10 mm over a dark strip set 2 mm back. */
+const SHADOW_GAP_M = Object.freeze({ height: 0.01, setback: 0.002 })
 /** Window frame section (view only): 60 mm face, 70 mm deep; mullions 50 mm. Typical aluminium. */
 export const WINDOW_FRAME_M = Object.freeze({ width: 0.06, depth: 0.07, mullion: 0.05 })
 
@@ -339,7 +341,7 @@ function resolveMaterials(m) {
   const owned = []
   for (const k of ['trim', 'ceiling', 'door', 'rail', 'diffuser', 'grid', 'reveal', 'floor']) set[k] = set[k] ?? set.surface
   // Phase 4 split the trim by kind; each falls back to the one trim material.
-  for (const k of ['skirting', 'dado', 'architrave', 'frame']) set[k] = set[k] ?? set.trim
+  for (const k of ['skirting', 'gap', 'dado', 'architrave', 'frame']) set[k] = set[k] ?? set.trim
   if (!set.recess) {
     set.recess = (set.ceiling ?? set.surface).clone()
     set.recess.side = BackSide
@@ -425,12 +427,17 @@ export function buildCorridor(world, materials) {
   walls.add(lintel)
 
   // --- Trim --------------------------------------------------------------------------------------
+  const addSkirting = (seg, host, toFree, proud, suffix = '') => {
+    const gap = SHADOW_GAP_M.height
+    trim.add(trimBox({ ...seg, id: `${host}_shadow_gap${suffix}` }, host, toFree, Math.max(proud - SHADOW_GAP_M.setback, FLUSH_TRIM_PROUD_M), 0, gap, mats.gap))
+    trim.add(trimBox({ ...seg, id: `${host}_skirting${suffix}` }, host, toFree, proud, gap, gap + SKIRTING_M.height, mats.skirting))
+  }
   // Long corridor walls: the avatar is held 0.09 m off them by the rail, so trim may stand proud.
   for (const face of world.wallFaces) {
     const toFree = neg(solidNormal(face, isFree))
     // At the inside corner the left wall's trim runs on by its own depth to meet the leg's.
     const to = (proud) => (world.leg && face.id === 'face_left' ? { ...face, b: { x: face.b.x + proud, y: face.b.y } } : face)
-    trim.add(trimBox({ ...to(SKIRTING_M.proud), id: `${face.id}_skirting` }, face.id, toFree, SKIRTING_M.proud, 0, SKIRTING_M.height, mats.skirting))
+    addSkirting(to(SKIRTING_M.proud), face.id, toFree, SKIRTING_M.proud)
     trim.add(trimBox({ ...to(DADO_M.proud), id: `${face.id}_dado` }, face.id, toFree, DADO_M.proud, DADO_M.bottom, DADO_M.bottom + DADO_M.height, mats.dado))
   }
   // Walls whose face is itself a collision surface: flush bands only.
@@ -440,12 +447,12 @@ export function buildCorridor(world, materials) {
       // Both bands stop either side of the exit door (exitDoor.js).
       const len = seg.b.x - seg.a.x
       for (const [s0, s1, k] of [[0, (len - EXIT_DOOR_OPENING_M) / 2, 'a'], [(len + EXIT_DOOR_OPENING_M) / 2, len, 'b']]) {
-        trim.add(trimBox(subSegment(seg, s0, s1, `${seg.id}_skirting_${k}`), seg.id, toFree, FLUSH_TRIM_PROUD_M, 0, SKIRTING_M.height, mats.skirting))
+        addSkirting(subSegment(seg, s0, s1), seg.id, toFree, FLUSH_TRIM_PROUD_M, `_${k}`)
         trim.add(trimBox(subSegment(seg, s0, s1, `${seg.id}_dado_${k}`), seg.id, toFree, FLUSH_TRIM_PROUD_M, DADO_M.bottom, DADO_M.bottom + DADO_M.height, mats.dado))
       }
       continue
     }
-    trim.add(trimBox({ ...seg, id: `${seg.id}_skirting` }, seg.id, toFree, FLUSH_TRIM_PROUD_M, 0, SKIRTING_M.height, mats.skirting))
+    addSkirting(seg, seg.id, toFree, FLUSH_TRIM_PROUD_M)
     if (seg.id === 'back_wall') {
       trim.add(trimBox({ ...seg, id: `${seg.id}_dado` }, seg.id, toFree, FLUSH_TRIM_PROUD_M, DADO_M.bottom, DADO_M.bottom + DADO_M.height, mats.dado))
     } else if (seg.id === 'end_wall') {

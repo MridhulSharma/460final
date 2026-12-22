@@ -92,6 +92,7 @@ export class Attempt {
     const result = deepFreeze({
       schema_version: METRICS_SCHEMA_VERSION,
       world_id: this.world.id,
+      doorway_clear_width_m: this.world.doorway.clearWidth,
       frame: this.world.frame,
       ended_by: endedBy,
       provenance: this.provenance,
