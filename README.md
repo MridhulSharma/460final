@@ -1,4 +1,4 @@
-# Clearance — a wheelchair doorway-traversal instrument
+# Sojourner Sim — a wheelchair doorway-traversal instrument
 
 A photorealistic clinic corridor rendered in the browser with three.js, and a wheelchair
 driven through a standard doorway at true scale. It looks like an architectural walkthrough.
