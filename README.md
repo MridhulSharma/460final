@@ -48,6 +48,24 @@ and the clearance metric would measure nothing. Practice attempts are badged on 
 the width travels with every emitted result, so a 175 mm run can never be read as an 82.5 mm
 one.
 
+## Clearance field
+
+Press `F`. The floor becomes a heatmap of the distance to the nearest surface: red at contact, blue
+where there is room. The white line is 0.325 m, half the chair's width. If the chair's centre is on
+the wall side of it, no heading fits.
+
+It is a hand-written GLSL shader reading the same segments the simulation measures against, and it
+agrees with the simulation to within 0.001 mm at every point sampled.
+
+## Corner course
+
+**Open it with [`?corner=1`](https://mridhulsharma.github.io/460final/?corner=1&field=1).** A second
+corridor turns left at the end of the first and finishes at an exit door. The scored doorway is
+unchanged, but attempts here are badged as practice and carry their own `world_id`.
+
+For the best view, zoom all the way out and drag down until you are looking from above. The ceiling
+hides itself.
+
 ## Controls
 
 | | |
@@ -57,15 +75,18 @@ one.
 | Orbit the camera | Drag on the 3D view |
 | Zoom | Mouse wheel, 1.2–8 m |
 | Detach or attach the camera | `C` |
+| Show or hide the clearance field | `F` |
 
-Focus the stage first. 0.20 m/s linear, 0.60 rad/s yaw.
+Click *Prepare rover*, then *Arm*, then the 3D view. 0.20 m/s linear, 0.60 rad/s yaw.
 
 ## Query flags
 
 | Flag | Effect |
 |---|---|
+| `?field=1` | Start with the clearance field showing |
+| `?corner=1` | The corner course: a second corridor at right angles (badged, non-benchmark) |
 | `?door=0.95` | Practice mode at a wider opening (badged, non-benchmark) |
-| `?grey=1` | Skip every texture load — the flat untextured scene |
+| `?grey=1` | Skip every surface map — the flat untextured scene |
 | `?post=0` | Disable the post-processing chain |
 
 ## What each attempt records
@@ -73,6 +94,7 @@ Focus the stage first. 0.20 m/s linear, 0.60 rad/s yaw.
 Emitted as a structured object carrying its own thresholds, timestep, world frame and
 provenance, so the result documents how it was produced:
 
+- `world_id`, `doorway_clear_width_m` — which building, and which opening
 - `time_to_clear_s` — first non-zero command to the footprint fully inside the room
 - `collisions`, `near_misses` — de-bounced, so one scrape is one event
 - `min_clearance_m`, `max_penetration_m` — the inputs a reader needs to check the above
@@ -84,7 +106,7 @@ provenance, so the result documents how it was produced:
 
 ```bash
 npm ci
-npm run dev      # http://localhost:5173
+npm run dev      # http://localhost:5173/460final/
 npm run build    # builds into docs/ for GitHub Pages
 npm test
 ```
@@ -107,8 +129,12 @@ so a texture contributes variation while the surface still averages its flat fal
   reality.
 - **The taut optimal path treats the inflated jamb corner as a point rather than an arc**,
   which biases the path-efficiency denominator a few centimetres long.
-- **Walls do not stop the chair.** Collision is a measurement, not a constraint — contacts are
-  recorded as faults, the way the Wheelchair Skills Test records them.
+- **Contact is idealised.** The chair stalls within 1 mm of the surface and a collision is
+  recorded. It does not slide or rebound.
+- **The clearance field is optimistic.** It is drawn for the chair's inscribed circle, not the full
+  rectangle, so a heading can still collide on the open side of the white line.
+- **The photographic wall, floor and timber textures are not in this build.** Those surfaces render
+  at their flat colours.
 - **A single doorway geometry is not a validated instrument.**
 
 ## Provenance

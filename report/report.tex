@@ -26,7 +26,8 @@ layer is structurally incapable of changing a measurement --- geometry is repres
 once as analytic 2D segments that every metric derives from and once as meshes built from
 those segments, and the simulation half never imports the rendering library. Five metrics are
 recorded per attempt, each emitted with the thresholds, timestep and world frame needed to
-check it.
+check it. A hand-written shader draws the clearance available at every point of the floor, and
+agrees with the simulation to within 0.001\,mm at every point sampled.
 \end{abstract}
 
 \section{Motivation}
@@ -186,16 +187,20 @@ The wheelchair itself is assembled from primitives.
 
 \subsection{Materials}
 
-One shared standard material is instantiated per surface type, built flat first, with CC0
-texture maps applied once they load. Maps are \textbf{mean-normalised}: a shader patch divides
+One shared standard material is instantiated per surface type and built flat, at its target
+colour and roughness. The fabrics, vinyl and moulded plastics in the consult room carry maps
+generated in code. The pipeline also accepts photographic texture sets for the walls, floor and
+timber, but \textbf{those image files are not part of this build}, so these surfaces render at
+their flat values. All maps are \textbf{mean-normalised}: a shader patch divides
 the albedo map by its measured linear mean and the roughness map by its own, so that a map
 contributes spatial variation while the textured surface still averages exactly to its flat
 fallback value. Without this, loading a texture silently shifts a surface's overall brightness
 and invalidates any lighting tuning done before it.
 
 Albedo is interpreted in sRGB; roughness, normal and ambient-occlusion maps remain linear.
-A \texttt{?grey=1} query parameter skips texture loading entirely and renders the flat scene,
-which is also the fallback path if a texture fails to load.
+A \texttt{?grey=1} query parameter skips every map, generated ones included. The flat values are
+also the fallback when an image is missing, which is why the building still renders correctly
+without the photographic sets.
 
 \subsection{Lighting}
 
@@ -203,20 +208,21 @@ Lighting is entirely real-time; nothing is baked. The rig is specified in physic
 
 \begin{table}[h]
 \centering
-\begin{tabular}{lll}
+\begin{tabular}{llp{7.2cm}}
 \toprule
 \textbf{Fixture} & \textbf{Type} & \textbf{Specification} \\
 \midrule
 Ceiling troughs ($\times 4$) & \texttt{RectAreaLight} & 1.20 $\times$ 0.30\,m, every 3.0\,m, 3000\,K \\
 Cove wash ($\times 2$) & \texttt{RectAreaLight} & Indirect uplight along one wall, 2700\,K, low \\
 End-window daylight & \texttt{DirectionalLight} & Low afternoon angle, 5200\,K --- \emph{the only shadow caster} \\
-Window fill ($\times 2$) & \texttt{RectAreaLight} & At each aperture, matched to its emissive sky plane \\
+Window fill ($\times 2$) & \texttt{RectAreaLight} & At each aperture, from its sky plane, tinted toward blue skylight \\
 Room task light & \texttt{RectAreaLight} & Over the consult-room seating, 3000\,K, low \\
 Practicals & Emissive meshes & Trough diffusers, sky planes, exit sign --- no real light \\
 \bottomrule
 \end{tabular}
-\caption{The lighting rig. Colour temperatures are stated in Kelvin and converted to linear
-RGB, rather than chosen by eye.}
+\caption{The lighting rig of the benchmark building. Colour temperatures are stated in Kelvin.
+The blue tint on the window fill is the exception: it was set by eye, at unchanged luminance, for
+a visible split between cool daylight and the warm troughs.}
 \end{table}
 
 Exactly one light casts shadows. This is a deliberate performance decision --- one caster is
@@ -286,6 +292,70 @@ gap and the live minimum clearance. It is drawn in 2D rather than in the 3D scen
 chain can never touch the instrument and the text stays crisp. From a third-person camera it is
 the only reliable way to make eight centimetres legible.
 \end{itemize}
+
+\subsection{The clearance field}
+
+The inset and the telemetry report clearance where the chair is. The clearance field, toggled with
+\texttt{F} or \texttt{?field=1}, shows it everywhere at once: a heatmap over the floor whose colour
+at each point is the distance to the nearest collision surface.
+
+It is a hand-written GLSL \texttt{ShaderMaterial} on an overlay 3\,mm above the floor. The world's
+collision segments are packed into a floating-point texture, one texel per segment holding its two
+end points. For each fragment the shader loops over the segments, finds the distance to each, and
+keeps the smallest. A colour ramp runs from red at contact through amber to blue where there is
+room, and a white contour marks 0.325\,m, half the width of the chair.
+
+\textbf{It is a picture of simulation data, not a second source of truth.} The segments come from
+the same world object the simulation is using, so a practice width draws the opening actually being
+driven. The shader was checked by rendering its distance function to a floating-point target and
+comparing it with the simulation's own point-to-segment distance:
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lll}
+\toprule
+\textbf{Point} $(x, y)$ & \textbf{815\,mm opening} & \textbf{1.0\,m opening} \\
+\midrule
+Corridor centreline $(3, 0)$ & 1.0100\,m & 1.0100\,m \\
+Centre of the doorway $(7.5, -1.16)$ & 0.4075\,m & 0.5000\,m \\
+Beside the rail end $(7.2, -0.9)$ & 0.1538\,m & 0.2283\,m \\
+\bottomrule
+\end{tabular}
+\caption{Clearance at three reference points. The shader and the simulation agree within
+0.001\,mm at each, and at 300 further random floor points with the 815\,mm opening.}
+\end{table}
+
+\textbf{What the contour means.} The field is measured from a point, so it describes the chair's
+inscribed circle and not its oriented rectangle. The rectangle contains that circle, so if the
+chair's centre is on the wall side of the contour, no heading is legal. The converse does not hold:
+on the open side, some headings can still collide. The field is therefore an optimistic bound, and
+the caption on screen says so.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.6\textwidth]{figures/clearance-field.png}
+\caption{The clearance field from above, with the ceiling hidden. The contour pinches to a narrow
+channel through the doorway and bends tightly around the inside of the corner.}
+\end{figure}
+
+\subsection{The corner course}
+
+Cornering is where inside and outside clearance trade against each other. \texttt{?corner=1} adds a
+second corridor, 6\,m long, at right angles to the first, with the same 2.02\,m between rail faces.
+Its walls, rails, ceiling grid and troughs are generated from the extended segment list in the same
+way as the rest of the building, and the clearance field covers it without modification. It ends in
+an exit door with a push plate on the side wall, centred 1.10\,m above the floor, inside the
+380--1220\,mm side-reach range of ADA \S308.3.1. The door and the plate are visual only.
+
+The course is a separate world rather than a change to the benchmark one. The doorway, room, spawn
+and optimal path are identical in both, but attempts on it are badged as practice and carry their
+own world identifier. Cornering itself is not yet scored.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.65\textwidth]{figures/corner-exit.png}
+\caption{The end of the corner course: exit door, sign and push plate.}
+\end{figure}
 
 \begin{figure}[h]
 \centering
@@ -365,18 +435,22 @@ comparable to published wheelchair figures.
 the task easier than reality rather than harder.
 \item \textbf{The optimal path treats the inflated jamb corner as a point rather than an arc},
 which biases the path-efficiency denominator a few centimetres long.
-\item \textbf{Walls do not stop the chair.} Collision is a measurement, not a constraint:
-contacts are recorded as faults, in the way the WST records them, rather than blocking motion.
-A driver could in principle shortcut the path-efficiency metric by cutting through a wall; a
-penalty or invalidation for penetrating attempts is the obvious next step.
+\item \textbf{Contact is idealised.} A step that would touch a surface stops within 1\,mm of it and
+is recorded as a collision. The chair stalls there: it does not slide, rebound or get damaged, so
+the cost of a contact is a count and lost time, not a physical consequence.
+\item \textbf{The clearance field is optimistic.} It describes the inscribed circle, not the
+rectangle at its best heading, and it knows only the collision world: furniture in the consult room
+is visual and does not appear in it.
 \item \textbf{A single doorway geometry is not a validated instrument.} Nothing here has been
 compared against scored WST attempts by real users, which is what validation would require.
 \end{itemize}
 
 \section{Future work}
 
-The next steps are a custom GLSL shader on
-the jamb reveals driven by live clearance; recorded attempt replay, which the fixed timestep
+The natural next step for the clearance field is a compute shader that finds, at every floor point,
+the clearance of the oriented rectangle at its \emph{best} heading, which would replace the
+optimistic bound with the true one. Beyond that: a scored cornering task on the corner course, and
+an exit door that opens; recorded attempt replay, which the fixed timestep
 and the command-source abstraction already make possible; and a headless capture harness for
 measuring the image rather than judging it by eye.
 
