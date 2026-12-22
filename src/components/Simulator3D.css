@@ -47,6 +47,21 @@
   pointer-events: none;
 }
 
+.sim3d__field {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  max-width: 46ch;
+  margin: 0;
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #f2f3f5;
+  background: rgb(18 22 28 / 0.78);
+  border-radius: 6px;
+  pointer-events: none;
+}
+
 .sim3d__controls { margin-top: 0.75rem; flex-wrap: wrap; }
 
 /* Plan view (also the 2D fallback). */

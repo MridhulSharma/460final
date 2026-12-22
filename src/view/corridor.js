@@ -220,7 +220,7 @@ function railMesh(seg, normal, z, material) {
   return mesh
 }
 
-function horizontalPlane(rect, z, facingUp, material, name) {
+export function horizontalPlane(rect, z, facingUp, material, name) {
   const mesh = new Mesh(new PlaneGeometry(rect.x1 - rect.x0, rect.y1 - rect.y0), material)
   const c = rosToThree({ x: (rect.x0 + rect.x1) / 2, y: (rect.y0 + rect.y1) / 2, z })
   mesh.position.set(c.x, c.y, c.z)
@@ -451,7 +451,7 @@ export function buildCorridor(world, materials) {
   }
   for (const [name, rect] of Object.entries(rects)) {
     const f = horizontalPlane(rect, 0, true, mats.floor, `floor_${name}`)
-    f.userData = { floor: true }
+    f.userData = { floor: true, rect }
     group.add(f)
   }
   const seam = horizontalPlane({ x0, x1, y0: -0.002, y1: 0.002 }, 0.0015, true, mats.skirting, 'floor_seam')

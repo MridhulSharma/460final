@@ -10,6 +10,7 @@ import ConfidenceRing from '../ui/ConfidenceRing.jsx'
 import SessionMetricsPanel from '../ui/SessionMetricsPanel.jsx'
 import TaskStateBadge from '../ui/TaskStateBadge.jsx'
 import { coneVisible, createConeScheduler, createIntentCone, predictPath } from '../view/intentCone.js'
+import { createClearanceField, fieldFromSearch } from '../view/clearanceField.js'
 import './Simulator3D.css'
 
 // Phase 2 grey-box 3D simulator. One corridor simulation, driven through the existing drill path
@@ -74,6 +75,8 @@ export default function Simulator3D({ camera = null, profile = null } = {}) {
   }))
   const [snapshot, setSnapshot] = useState(() => ({ view: sim.view(), pose: sim.interpolatedPose() }))
   const [webglError, setWebglError] = useState(null)
+  const [fieldOn, setFieldOn] = useState(() => fieldFromSearch())
+  const fieldRef = useRef(null)
   const pressed = useRef(new Set())
 
   useEffect(() => {
@@ -97,6 +100,9 @@ export default function Simulator3D({ camera = null, profile = null } = {}) {
     // simulation's own stepPose, recomputed at the command rate, hidden in hold and every stop.
     const cone = root ? createIntentCone({ width: WORLD.footprint.width }) : null
     if (cone) root.scene.add(cone.object)
+    const field = root ? createClearanceField(WORLD, root.scene) : null
+    if (field) root.scene.add(field.object)
+    fieldRef.current = field
     const coneScheduler = createConeScheduler()
     const updateCone = (pose) => {
       if (!cone) return
@@ -128,10 +134,16 @@ export default function Simulator3D({ camera = null, profile = null } = {}) {
       if (cone) {
         root.scene.remove(cone.object)
         cone.dispose()
+        root.scene.remove(field.object)
+        field.dispose()
       }
       root?.dispose()
     }
   }, [sim])
+
+  useEffect(() => {
+    if (fieldRef.current) fieldRef.current.object.visible = fieldOn
+  }, [fieldOn])
 
   const setKey = (key, down) => {
     const name = KEYS[key]
@@ -175,7 +187,10 @@ export default function Simulator3D({ camera = null, profile = null } = {}) {
         className="sim3d__stage"
         tabIndex={0}
         aria-label="3D corridor. Focus here and use the arrow keys or W A S D to drive."
-        onKeyDown={(e) => { if (setKey(e.key, true)) e.preventDefault() }}
+        onKeyDown={(e) => {
+          if (e.key.toLowerCase() === 'f' && !e.repeat && !e.ctrlKey && !e.metaKey) setFieldOn((on) => !on)
+          else if (setKey(e.key, true)) e.preventDefault()
+        }}
         onKeyUp={(e) => { if (setKey(e.key, false)) e.preventDefault() }}
         onBlur={releaseAll}
       >
@@ -183,6 +198,13 @@ export default function Simulator3D({ camera = null, profile = null } = {}) {
           ? <TopDownInset world={WORLD} pose={pose} clearance={view.clearance?.clearance} large />
           : <canvas ref={canvasRef} className="sim3d__canvas" />}
         <pre className="sim3d__readout" aria-live="polite">{readout(view, pose)}</pre>
+        {!webglError && fieldOn && (
+          <p className="sim3d__field">
+            Clearance field: distance from each floor point to the nearest surface. White line: {WORLD.inscribedRadius.toFixed(3)} m, half
+            the chair&apos;s width. If the chair&apos;s centre is on the wall side of it, no heading fits. On the open side some headings can
+            still collide: this is the inscribed circle, not the full rectangle.
+          </p>
+        )}
         {!webglError && (
           <div className="sim3d__inset">
             <TopDownInset world={WORLD} pose={pose} clearance={view.clearance?.clearance} />
@@ -201,7 +223,7 @@ export default function Simulator3D({ camera = null, profile = null } = {}) {
         <button type="button" className="button" onClick={() => sim.resetAttempt()}>Reset attempt</button>
       </div>
       <p className="hint">
-        Drill sender, not hardware. Prepare, then Arm, then focus the view and drive with the arrow keys.
+        Drill sender, not hardware. Prepare, then Arm, then focus the view and drive with the arrow keys. F shows the clearance field.
         Drop link stops the datagrams: the receiver&apos;s watchdog halts the rover. {webglError ? `WebGL 2 unavailable (${webglError}); showing the 2D plan.` : ''}
       </p>
     </section>

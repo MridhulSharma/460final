@@ -146,9 +146,10 @@ export function createIntentCone({ width, color = 0x3a5ccc, stopColor = 0xb02a22
   const stopGeometry = new BufferGeometry()
   stopGeometry.setAttribute('position', new BufferAttribute(stopPositions, 3))
   stopGeometry.setIndex([0, 1, 2, 1, 3, 2])
-  const stopMaterial = new MeshBasicMaterial({ color: stopColor, depthWrite: false, side: DoubleSide })
+  const stopMaterial = new MeshBasicMaterial({ color: stopColor, transparent: true, depthWrite: false, side: DoubleSide })
   const stopBar = new Mesh(stopGeometry, stopMaterial)
   stopBar.frustumCulled = false
+  stopBar.renderOrder = 1 // over the ribbon and the clearance field
   stopBar.visible = false
 
   const object = new Group()
