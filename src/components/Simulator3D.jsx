@@ -276,6 +276,7 @@ export default function Simulator3D({ camera = null, profile = null } = {}) {
         <button type="button" className="button" onClick={() => sim.inject('stale')}>Inject stale challenge</button>
         <button type="button" className="button" onClick={() => sim.inject('badmac')}>Inject forged MAC</button>
         <button type="button" className="button" onClick={() => sim.resetAttempt()}>Reset attempt</button>
+        <button type="button" className="button" aria-pressed={fieldOn} onClick={() => { setFieldOn((on) => !on); stageRef.current.focus({ preventScroll: true }) }}>Heatmap</button>
         <button type="button" className="button" onClick={switchCourse}>{CORNER ? 'Main corridor' : 'Corner course'}</button>
         <button type="button" className="button" onClick={toggleFullscreen}>{fullscreen ? 'Exit full screen' : 'Full screen'}</button>
       </div>

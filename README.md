@@ -50,7 +50,7 @@ one.
 
 ## Clearance field
 
-Press `F`. The floor becomes a heatmap of the distance to the nearest surface: red at contact, blue
+Press `F`, or *Heatmap* under the 3D view. The floor becomes a heatmap of the distance to the nearest surface: red at contact, blue
 where there is room. The white line is 0.325 m, half the chair's width. If the chair's centre is on
 the wall side of it, no heading fits.
 
