@@ -212,7 +212,7 @@ export default function Simulator3D({ camera = null, profile = null } = {}) {
     <>
     <section ref={panelRef} className="panel panel--wide sim3d" aria-labelledby={headingId}>
       <header className="panel__header">
-        <h2 id={headingId}>3D clinic corridor</h2>
+        <h2 id={headingId}>Sojourner Sim</h2>
         {!IS_BENCHMARK && (
           <p className="sim3d__practice">
             Practice · {Math.round(DOORWAY_WIDTH_M * 1000)} mm opening{CORNER && ' · corner course'} · not comparable to benchmark attempts
