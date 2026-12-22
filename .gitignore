@@ -1,3 +1,7 @@
 node_modules/
 *.local
 .DS_Store
+
+# Working notes, not part of the submission. Claude Code reads the working
+# directory, not the index, so ignoring this does not hide it from a session.
+UPGRADE-PLAN.md
