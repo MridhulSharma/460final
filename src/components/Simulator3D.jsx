@@ -35,7 +35,7 @@ const PROVENANCE = Object.freeze({
 const f = (v, digits, width) => (v >= 0 ? '+' : '') + v.toFixed(digits).padStart(width)
 const deg = (rad) => (rad * 180) / Math.PI
 
-function readout(view, pose) {
+function readout(view, pose, camera) {
   const rej = view.lastRejection
   const c = view.clearance
   return [
@@ -47,6 +47,7 @@ function readout(view, pose) {
     `clearance     ${c ? `${c.clearance.toFixed(3)} m  (${c.nearestId})` : '—'}`,
     `contact       ${view.contact ?? '—'}`,
     `attempt       ${view.attemptState}${view.attemptResult ? `  (ended by ${view.attemptResult.ended_by})` : ''}`,
+    `camera        ${camera ?? '—'}`,
     `sim time      ${(view.timeMs / 1000).toFixed(2)} s`,
   ].join('\n')
 }
@@ -70,6 +71,8 @@ export default function Simulator3D({ camera = null, profile = null } = {}) {
   const headingId = useId()
   const canvasRef = useRef(null)
   const stageRef = useRef(null)
+  const panelRef = useRef(null)
+  const [fullscreen, setFullscreen] = useState(false)
   const [sim] = useState(() => new Simulation({
     world: WORLD,
     provenance: PROVENANCE,
@@ -80,6 +83,7 @@ export default function Simulator3D({ camera = null, profile = null } = {}) {
   const [webglError, setWebglError] = useState(null)
   const [fieldOn, setFieldOn] = useState(() => fieldFromSearch())
   const fieldRef = useRef(null)
+  const rigRef = useRef(null)
   const pressed = useRef(new Set())
 
   useEffect(() => {
@@ -93,6 +97,15 @@ export default function Simulator3D({ camera = null, profile = null } = {}) {
     // Dev-only inspection hook (pose the view, read pixels for histograms). Stripped from builds.
     if (import.meta.env.DEV && root) window.__sim3d = { sim, root }
     const stage = stageRef.current
+    const rig = root?.rig ?? null
+    rigRef.current = rig
+    // React's own wheel listener is passive, so it cannot stop the page scrolling.
+    const canvas = canvasRef.current
+    const onWheel = (e) => {
+      e.preventDefault()
+      rig.dolly(Math.exp(e.deltaY * (e.deltaMode ? 0.03 : 0.001)))
+    }
+    if (rig) canvas.addEventListener('wheel', onWheel, { passive: false })
     const observer = root ? new ResizeObserver(() => root.resize(stage.clientWidth, stage.clientHeight)) : null
     if (observer) {
       observer.observe(stage)
@@ -122,7 +135,7 @@ export default function Simulator3D({ camera = null, profile = null } = {}) {
       onFrame: (pose, now) => {
         if (now - lastReadout < READOUT_MS) return
         lastReadout = now
-        setSnapshot({ view: sim.view(), pose })
+        setSnapshot({ view: sim.view(), pose, camera: rig && `${rig.attached ? 'attached, roll locked' : 'detached, roll free'}  ${rig.distance.toFixed(2)} m  (C)` })
       },
       render: (pose) => {
         if (!root) return
@@ -134,6 +147,7 @@ export default function Simulator3D({ camera = null, profile = null } = {}) {
     return () => {
       loop.stop()
       observer?.disconnect()
+      canvas?.removeEventListener('wheel', onWheel)
       if (cone) {
         root.scene.remove(cone.object)
         cone.dispose()
@@ -148,6 +162,16 @@ export default function Simulator3D({ camera = null, profile = null } = {}) {
     if (fieldRef.current) fieldRef.current.object.visible = fieldOn
   }, [fieldOn])
 
+  useEffect(() => {
+    const onChange = () => {
+      setFullscreen(document.fullscreenElement === panelRef.current)
+      stageRef.current.focus({ preventScroll: true }) // the drive keys work at once, either way
+    }
+    document.addEventListener('fullscreenchange', onChange)
+    return () => document.removeEventListener('fullscreenchange', onChange)
+  }, [])
+  const toggleFullscreen = () => (document.fullscreenElement ? document.exitFullscreen() : panelRef.current.requestFullscreen())
+
   const setKey = (key, down) => {
     const name = KEYS[key]
     if (!name) return false
@@ -161,7 +185,20 @@ export default function Simulator3D({ camera = null, profile = null } = {}) {
     sim.setDrive(null)
   }
 
-  const { view, pose } = snapshot
+  // Arcball. A press keeps keyboard focus on the stage, so a drag never stops the drive.
+  const ndc = (e) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    return [((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2]
+  }
+  const onPointerDown = (e) => {
+    if (e.button !== 0) return
+    e.preventDefault()
+    stageRef.current.focus({ preventScroll: true })
+    e.currentTarget.setPointerCapture(e.pointerId)
+    rigRef.current?.dragStart(...ndc(e))
+  }
+
+  const { view, pose, camera: cameraLine } = snapshot
   const prepare = () => {
     sim.finishStartup()
     sim.setEstopPressed(false)
@@ -173,7 +210,7 @@ export default function Simulator3D({ camera = null, profile = null } = {}) {
 
   return (
     <>
-    <section className="panel panel--wide sim3d" aria-labelledby={headingId}>
+    <section ref={panelRef} className="panel panel--wide sim3d" aria-labelledby={headingId}>
       <header className="panel__header">
         <h2 id={headingId}>3D clinic corridor</h2>
         {!IS_BENCHMARK && (
@@ -192,6 +229,7 @@ export default function Simulator3D({ camera = null, profile = null } = {}) {
         aria-label="3D corridor. Focus here and use the arrow keys or W A S D to drive."
         onKeyDown={(e) => {
           if (e.key.toLowerCase() === 'f' && !e.repeat && !e.ctrlKey && !e.metaKey) setFieldOn((on) => !on)
+          else if (e.key.toLowerCase() === 'c' && !e.repeat && !e.ctrlKey && !e.metaKey) rigRef.current?.toggleAttached()
           else if (setKey(e.key, true)) e.preventDefault()
         }}
         onKeyUp={(e) => { if (setKey(e.key, false)) e.preventDefault() }}
@@ -199,8 +237,16 @@ export default function Simulator3D({ camera = null, profile = null } = {}) {
       >
         {webglError
           ? <TopDownInset world={WORLD} pose={pose} clearance={view.clearance?.clearance} large />
-          : <canvas ref={canvasRef} className="sim3d__canvas" />}
-        <pre className="sim3d__readout" aria-live="polite">{readout(view, pose)}</pre>
+          : (
+            <canvas
+              ref={canvasRef}
+              className="sim3d__canvas"
+              onPointerDown={onPointerDown}
+              onPointerMove={(e) => rigRef.current?.dragTo(...ndc(e))}
+              onLostPointerCapture={() => rigRef.current?.dragEnd()}
+            />
+          )}
+        <pre className="sim3d__readout" aria-live="polite">{readout(view, pose, cameraLine)}</pre>
         {!webglError && fieldOn && (
           <p className="sim3d__field">
             Clearance field: distance from each floor point to the nearest surface. White line: {WORLD.inscribedRadius.toFixed(3)} m, half
@@ -224,9 +270,11 @@ export default function Simulator3D({ camera = null, profile = null } = {}) {
         <button type="button" className="button" onClick={() => sim.inject('stale')}>Inject stale challenge</button>
         <button type="button" className="button" onClick={() => sim.inject('badmac')}>Inject forged MAC</button>
         <button type="button" className="button" onClick={() => sim.resetAttempt()}>Reset attempt</button>
+        <button type="button" className="button" onClick={toggleFullscreen}>{fullscreen ? 'Exit full screen' : 'Full screen'}</button>
       </div>
       <p className="hint">
         Drill sender, not hardware. Prepare, then Arm, then focus the view and drive with the arrow keys. F shows the clearance field.
+        Drag to orbit, scroll to zoom, C to detach the camera from the chair&apos;s heading.
         Drop link stops the datagrams: the receiver&apos;s watchdog halts the rover. {webglError ? `WebGL 2 unavailable (${webglError}); showing the 2D plan.` : ''}
       </p>
     </section>

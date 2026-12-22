@@ -54,6 +54,9 @@ one.
 |---|---|
 | Drive | `W` / `S`, or ↑ / ↓ |
 | Turn | `A` / `D`, or ← / → |
+| Orbit the camera | Drag on the 3D view |
+| Zoom | Mouse wheel, 1.2–8 m |
+| Detach or attach the camera | `C` |
 
 Focus the stage first. 0.20 m/s linear, 0.60 rad/s yaw.
 

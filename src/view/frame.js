@@ -13,6 +13,9 @@
 /** A ROS point (z optional, default 0) as a Three.js position triple. */
 export const rosToThree = ({ x, y, z = 0 }) => ({ x, y: z, z: -y })
 
+/** The inverse: a Three.js position or direction in the ROS frame. */
+export const threeToRos = ({ x, y, z }) => ({ x, y: -z, z: y })
+
 /** ROS yaw (CCW from above, positive = left turn) as a Three.js rotation about +Y. */
 export const yawToThree = (yaw) => yaw
 

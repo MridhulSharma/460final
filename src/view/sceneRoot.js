@@ -29,7 +29,7 @@ import { FOV_DEG, NEAR_M, createFollowRig } from './cameraRig.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { LIGHT_LEVELS, SHADOW, applyShadowFlags, buildLighting, diffuserMaterial, disposeLighting } from './lighting.js'
 import { EffectPass } from 'postprocessing'
-import { createLadder, createPostChain, postEnabledFromSearch } from './post.js'
+import { POST, createLadder, createPostChain, postEnabledFromSearch } from './post.js'
 import { JAMB_LINING_HEX, SURFACES, applyWorldUVs, createSurfaceMaterials, greyFromSearch, loadSurfaceTextures } from './materials.js'
 import { buildRoomProps, createPropExtras, disposeRoomProps } from './roomProps.js'
 
@@ -171,6 +171,7 @@ export function createSceneRoot({ canvas, world, post = postEnabledFromSearch(),
     renderer,
     scene,
     camera,
+    rig,
     postEnabled: Boolean(chain),
     chain,
     grey,
@@ -184,6 +185,8 @@ export function createSceneRoot({ canvas, world, post = postEnabledFromSearch(),
       ladder.sample(dt)
       avatar.setPose(pose)
       rig.update(pose)
+      // Focus stays where it was tuned until the camera is dollied out past it, then follows the chair.
+      if (chain) chain.dof.cocMaterial.focusDistance = Math.max(POST.dof.focusDistance, rig.distance)
       if (chain) chain.composer.render(dt / 1000)
       else renderer.render(scene, camera)
     },

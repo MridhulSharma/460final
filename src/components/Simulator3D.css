@@ -5,10 +5,22 @@
   width: 100%;
   aspect-ratio: 16 / 9;
   min-height: 320px;
+  max-height: calc(100dvh - 11rem); /* the header and one row of buttons stay on screen */
   border-radius: calc(var(--radius) - 4px);
   overflow: hidden;
   background: var(--color-surface-raised);
 }
+
+.sim3d:fullscreen {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  border-radius: 0;
+}
+.sim3d:fullscreen .sim3d__stage { flex: 1; min-height: 0; max-height: none; aspect-ratio: auto; }
+.sim3d:fullscreen .hint { display: none; }
 
 .sim3d__stage:focus-visible {
   outline: 3px solid var(--color-focus);
@@ -17,6 +29,8 @@
 
 .sim3d__canvas {
   display: block;
+  cursor: grab;
+  touch-action: none;
   width: 100%;
   height: 100%;
 }

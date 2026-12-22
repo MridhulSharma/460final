@@ -244,10 +244,33 @@ reasonable before tone mapping.
 
 \subsection{Camera and instrumentation}
 
-The camera is a rigid follow rig that reads the interpolated pose. Its arm is shortened against
-the \emph{world model} rather than against visible meshes, and never shortens below the swing
-radius plus a margin, so the camera remains horizontally outside every corner of the footprint
-at any heading and the subject cannot be cut by the near plane.
+The camera is a hand-written quaternion arcball around the chair. The pointer position in
+normalised device coordinates is projected onto a virtual unit sphere, or onto its silhouette
+when it falls outside, and a drag from $\mathbf{v}_0$ to $\mathbf{v}_1$ gives the rotation about
+$\mathbf{v}_0 \times \mathbf{v}_1$ by $\arccos(\mathbf{v}_0 \cdot \mathbf{v}_1)$, with the argument
+clamped to $[-1, 1]$ because rounding can push it outside the domain. The rotation is applied to an
+accumulated orientation quaternion that is never converted to Euler angles, which would bring back
+the gimbal problem the arcball exists to avoid, and is renormalised as it goes. Each drag is
+evaluated from its own starting point, so returning the pointer to where it began returns the view
+exactly.
+
+\textbf{Roll is a deliberate trade-off.} A true arcball rolls, because a drag near the edge of the
+sphere turns the view about the line of sight. That is right for inspecting an object, which has no
+preferred way up, and disorienting for driving one: once the horizon tilts, a left turn on the keys
+is no longer a left turn on the screen. The camera therefore has two modes on one key.
+\emph{Attached}, the default, holds the orientation in the chair's frame, so the chosen viewing
+angle is kept as the chair turns, and locks roll by rebuilding the view from its direction alone.
+\emph{Detached} holds it in the world frame, so the view no longer turns with the chair, and leaves
+roll free.
+
+The arm is shortened by casting a sphere along it against the \emph{world model} rather than
+against visible meshes, using the same distance function as the collision test. It never shortens
+below 1.2\,m, which is farther than any point of the chair is from the point the camera looks at,
+so the near plane cannot cut the subject from any angle. Where a wall leaves less room than that,
+the camera passes behind the wall and the wall is hidden for that frame: clipping through a wall is
+preferable to clipping through the subject. The camera reads the interpolated pose and writes
+nothing. A test drives the same attempt with the camera held still and with it thrown about, and
+requires identical results.
 
 Two scene elements are instrumentation rather than decoration:
 
@@ -352,10 +375,7 @@ compared against scored WST attempts by real users, which is what validation wou
 
 \section{Future work}
 
-The camera is the largest outstanding item: the current rigid follow should be replaced by a
-quaternion arcball that can detach from the subject and inspect the space from any angle, with
-the orientation accumulated as a quaternion rather than recomputed through Euler angles, and
-roll locked while attached and permitted while detached. Beyond that: a custom GLSL shader on
+The next steps are a custom GLSL shader on
 the jamb reveals driven by live clearance; recorded attempt replay, which the fixed timestep
 and the command-source abstraction already make possible; and a headless capture harness for
 measuring the image rather than judging it by eye.
