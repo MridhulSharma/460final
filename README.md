@@ -119,6 +119,10 @@ Post-processing via pmndrs `postprocessing` with `n8ao`. Lighting is a real-time
 Materials are mean-normalised — a shader patch divides each map by its measured linear mean,
 so a texture contributes variation while the surface still averages its flat fallback.
 
+Wall, floor and timber textures are CC0 sets from [Poly Haven](https://polyhaven.com):
+`terrazzo_tiles`, `beige_wall_001`, `beige_wall_002`, `okoume_veneer`, `oak_veneer_03` and
+`teak_veneer`. The consult-room fabrics and plastics are generated in code.
+
 ## Declared limitations
 
 - **The avatar is chair-width but short.** 845 mm long against ISO 7193's typical 1100–1200 mm
@@ -133,8 +137,6 @@ so a texture contributes variation while the surface still averages its flat fal
   recorded. It does not slide or rebound.
 - **The clearance field is optimistic.** It is drawn for the chair's inscribed circle, not the full
   rectangle, so a heading can still collide on the open side of the white line.
-- **The photographic wall, floor and timber textures are not in this build.** Those surfaces render
-  at their flat colours.
 - **A single doorway geometry is not a validated instrument.**
 
 ## Provenance

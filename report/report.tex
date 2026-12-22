@@ -179,7 +179,8 @@ the clear width stays 815\,mm.
 
 \subsection{Procedural geometry}
 
-The entire building is generated in code; nothing is modelled by hand or downloaded. Walls are
+The geometry of the entire building is generated in code; none of it is modelled by hand or
+downloaded. Walls are
 extruded panels with real thickness, which is what produces the reveal depth at the doorway and
 the corner geometry that ambient occlusion needs. Window apertures are cut above the sill, so
 that at every height the avatar can reach, the collision face remains a visible solid face.
@@ -188,10 +189,9 @@ The wheelchair itself is assembled from primitives.
 \subsection{Materials}
 
 One shared standard material is instantiated per surface type and built flat, at its target
-colour and roughness. The fabrics, vinyl and moulded plastics in the consult room carry maps
-generated in code. The pipeline also accepts photographic texture sets for the walls, floor and
-timber, but \textbf{those image files are not part of this build}, so these surfaces render at
-their flat values. All maps are \textbf{mean-normalised}: a shader patch divides
+colour and roughness, with maps applied once they load. The walls, floor and timber use six
+photographic texture sets from Poly Haven, released under CC0~\cite{polyhaven}; the fabrics, vinyl
+and moulded plastics in the consult room carry maps generated in code. All maps are \textbf{mean-normalised}: a shader patch divides
 the albedo map by its measured linear mean and the roughness map by its own, so that a map
 contributes spatial variation while the textured surface still averages exactly to its flat
 fallback value. Without this, loading a texture silently shifts a surface's overall brightness
@@ -199,8 +199,8 @@ and invalidates any lighting tuning done before it.
 
 Albedo is interpreted in sRGB; roughness, normal and ambient-occlusion maps remain linear.
 A \texttt{?grey=1} query parameter skips every map, generated ones included. The flat values are
-also the fallback when an image is missing, which is why the building still renders correctly
-without the photographic sets.
+also the fallback when an image fails to load. The figures in this report were captured with that
+fallback, before the photographic sets were added.
 
 \subsection{Lighting}
 
@@ -229,7 +229,7 @@ Exactly one light casts shadows. This is a deliberate performance decision --- o
 what keeps the frame budget predictable on unknown presentation hardware --- and also a
 compositional one: the corridor terminates in a window, and the eye is drawn down the corridor
 toward it. A soft environment contribution comes from a generated PMREM environment rather than
-a downloaded HDRI, so the project has no asset dependencies at all.
+a downloaded HDRI, so the texture sets are the project's only downloaded assets.
 
 The doorway is lit deliberately. The jamb reveal faces read brighter than the wall around them,
 with a soft contact shadow at the floor, because the viewer has to be able to see 82.5\,mm of
@@ -470,6 +470,9 @@ tasks in expert and novice powered wheelchair users. \emph{Journal of NeuroEngin
 Rehabilitation}, vol.~8, 2011.
 \bibitem{iso} ISO 7193:1985, \emph{Wheelchairs --- Maximum overall dimensions}. Withdrawn;
 cited as the historical source of the 650\,mm figure only.
+\bibitem{polyhaven} Poly Haven. Texture sets \texttt{terrazzo\_tiles}, \texttt{beige\_wall\_001},
+\texttt{beige\_wall\_002}, \texttt{okoume\_veneer}, \texttt{oak\_veneer\_03} and
+\texttt{teak\_veneer}. CC0. \url{https://polyhaven.com}
 \end{thebibliography}
 
 \end{document}
