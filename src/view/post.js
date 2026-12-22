@@ -39,7 +39,7 @@ import {
 import { N8AOPostPass } from 'n8ao'
 
 export const POST = Object.freeze({
-  ao: Object.freeze({ aoRadius: 0.6, distanceFalloff: 1.0, intensity: 1.8, color: 0x2a2420, quality: 'Medium', denoiseIterations: 2, gammaCorrection: false }),
+  ao: Object.freeze({ aoRadius: 0.6, distanceFalloff: 1.0, intensity: 1.8, color: 0x2a2420, quality: 'Medium', denoiseIterations: 1, gammaCorrection: false, halfRes: true }),
   bloom: Object.freeze({ luminanceThreshold: 0.9, intensity: 0.25, radius: 0.6, mipmapBlur: true }),
   dof: Object.freeze({ focusDistance: 4.0, focusRange: 4.0, bokehScale: 2.0 }),
   grade: Object.freeze({ size: 32, lift: 0.025, gain: Object.freeze([1.0, 0.985, 0.94]) }),
@@ -121,6 +121,10 @@ export function createPostChain(renderer, scene, camera) {
   ao.configuration.intensity = POST.ao.intensity
   ao.configuration.color = new Color(POST.ao.color)
   ao.configuration.denoiseIterations = POST.ao.denoiseIterations
+  // Half-resolution AO with a single denoise pass. Measured on the demo machine: the post
+  // chain cost ~12 ms of a ~29 ms frame (34 fps with post, 58 without). AO is the bulk of it,
+  // and at 0.60 m radius the occlusion is low-frequency enough that half-res is not visible.
+  ao.configuration.halfRes = POST.ao.halfRes
   // n8ao@2.0.1: N8AOPostPass applies configuration.gammaCorrection directly (dist/N8AO.js:2969) and it
   // defaults to TRUE. Its README says the post-pass auto-detects its position; only N8AOPass (the
   // three EffectComposer one) does (line 2212). Left on, it sRGB-encodes our scene-linear HDR buffer
