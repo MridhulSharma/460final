@@ -1,148 +1,244 @@
-# Sojourner Sim — a wheelchair doorway-traversal instrument
+# Sojourner Sim
 
-A photorealistic clinic corridor rendered in the browser with three.js, and a wheelchair
-driven through a standard doorway at true scale. It looks like an architectural walkthrough.
-It is a measuring instrument.
+**Drive a wheelchair through a clinic doorway in your browser, and get the attempt back as numbers.**
 
-**Live:** https://mridhulsharma.github.io/460final/
+### ▶ [Open the live simulator](https://mridhulsharma.github.io/460final/)
 
-CS460 Computer Graphics, UMass Boston — final project.
+Final project for **CS460 Computer Graphics**, University of Massachusetts Boston, by Mridhul Sharma.
+Read the full [project report (PDF)](report/report.pdf).
 
----
+![A wheelchair in a clinic corridor, with live readings at top left, a floor plan at bottom right and the buttons below](report/figures/sojourner-sim.png)
+
+## The story
+
+Going through a doorway takes most people no thought. In a wheelchair it takes three skills at once:
+choosing a line, judging a gap of a few centimetres, and correcting while moving.
+
+Clinicians already treat this as a real skill. The Wheelchair Skills Test, an established way to
+assess wheelchair users, includes a doorway. A trained person watches the attempt and scores it.
+What is largely missing is measurement: how close was the chair to the frame, how direct was the
+route, where did the driver pause?
+
+Sojourner Sim explores that gap. It recreates the doorway in 3D, lets you drive through it, and
+measures the attempt. It is not meant to replace a clinician's judgement, only to add numbers to it.
 
 ## The task, and why 82.5 mm
 
-| | | |
+**Drive down the corridor, turn right through the doorway, and get the whole chair into the room
+without touching anything.**
+
+<p align="center">
+  <img src="report/figures/readme/doorway.jpg" alt="A wheelchair just inside the consult room, seen from the corridor through the doorway" width="560"><br>
+  <em>The doorway, with the chair just through it.</em>
+</p>
+
+The story turns on a small gap, so the gap has to be realistic. Its size comes from published standards:
+
+| | Size | Where it comes from |
 |---|---|---|
-| Doorway clear width | **815 mm** | ADA 2010 Standards for Accessible Design §404.2.3 — 32 in (815 mm) minimum, measured between the face of the door and the stop with the door open 90°. ADA's own metric figure, not the 32 in → 812.8 mm conversion. |
-| Wheelchair width | **650 mm** | ISO 7193:1985, *Wheelchairs — Maximum overall dimensions*, indoor use: 700 mm maximum, widths generally 600–700 mm. 650 mm is the midpoint. **This standard is withdrawn — cited as the historical source of the figure, never as a compliance claim.** |
-| Clearance per side | **82.5 mm** | The benchmark. |
+| Doorway | 815 mm | The minimum clear width in the [2010 ADA Standards, §404.2.3](https://www.access-board.gov/ada/chapter/ch04/) |
+| Wheelchair | 650 mm | The middle of the 600–700 mm range in ISO 7193:1985 (since withdrawn, used here only as a historical source) |
+| **Space left on each side** | **82.5 mm** | (815 − 650) ÷ 2, slightly less than the width of a credit card |
 
-ISO 7193 also asks for at least 50 mm, preferably 100 mm, of free space either side of the
-handrims. 82.5 mm sits deliberately between the minimum and the preferred figure, so the
-doorway is neither trivial nor non-compliant. That is what makes it a measure rather than a
-formality.
+ISO 7193 asks for at least 50 mm beside each hand, and preferably 100 mm. At 82.5 mm the doorway sits
+between the two: tight enough to be a test, but still fair. The scored doorway never changes size, so
+every scored attempt faces the same challenge.
 
-Clearing a doorway is an item in the Wheelchair Skills Test, the clinical standard for
-assessing wheelchair skills — a hinged doorway is on its required-equipment list. But the
-test is scored by a trained evaluator watching. This project is the version that emits
-numbers.
+## Try it
 
-## The central architectural claim
+1. Open the [live simulator](https://mridhulsharma.github.io/460final/) on a computer with a keyboard.
+2. Press **Prepare rover**, then **Arm**.
+3. Click the 3D view and drive with the arrow keys or `W` `A` `S` `D`.
+4. Go through the doorway on the right. Your results appear below the view.
 
-> **The rendering layer is structurally incapable of changing a measurement.**
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="report/figures/readme/step-1-corridor.jpg" alt="The chair driving down the corridor"><br><b>1.</b> Drive down the corridor</td>
+    <td width="50%" valign="top"><img src="report/figures/readme/step-2-line-up.jpg" alt="The chair turning toward the doorway, seen from above"><br><b>2.</b> Turn right and line up</td>
+  </tr>
+</table>
 
-Geometry lives twice: once as analytic 2D segments under `src/sim/`, which every metric
-derives from, and once as meshes built *from* those segments under `src/view/`. Lighting,
-materials, post-processing and the camera have no path to a number. `src/sim/` never imports
-three.js.
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="report/figures/readme/step-3-doorway.jpg" alt="The chair passing through the doorway, seen from above"><br><b>3.</b> Pass through without touching</td>
+    <td width="50%" valign="top"><img src="report/figures/readme/step-4-room.jpg" alt="The chair inside the consult room"><br><b>4.</b> Get the whole chair inside</td>
+  </tr>
+</table>
 
-## Benchmark and practice mode
+These pictures were taken on the corner course, which uses the same doorway. The last three have the
+heatmap switched on, which is explained below.
 
-The benchmark opening is **fixed at 815 mm and is not adjustable** — an instrument whose
-reference value can be dialled is not an instrument.
+## Features
 
-`?door=<metres>` widens the opening for driving practice, clamped to the footprint diagonal
-(1.0661 m), past which the chair can rotate inside the opening without ever reaching a jamb
-and the clearance metric would measure nothing. Practice attempts are badged on screen and
-the width travels with every emitted result, so a 175 mm run can never be read as an 82.5 mm
-one.
+### A simple screen
 
-## Clearance field
+The aim is a minimal interface: one 3D view, one row of buttons, and results only when an attempt
+ends. Live readings and a small floor plan sit in the corners, away from the path ahead.
 
-Press `F`, or *Heatmap* under the 3D view. The floor becomes a heatmap of the distance to the nearest surface: red at contact, blue
-where there is room. The white line is 0.325 m, half the chair's width. If the chair's centre is on
-the wall side of it, no heading fits.
+![The row of buttons below the 3D view](report/figures/readme/buttons.jpg)
 
-It is a hand-written GLSL shader reading the same segments the simulation measures against, and it
-agrees with the simulation to within 0.001 mm at every point sampled.
-
-## Corner course
-
-**Press *Corner course* under the 3D view, or open it with [`?corner=1`](https://mridhulsharma.github.io/460final/?corner=1&field=1).** A second
-corridor turns left at the end of the first and finishes at an exit door. The scored doorway is
-unchanged, but attempts here are badged as practice and carry their own `world_id`.
-
-For the best view, zoom all the way out and drag down until you are looking from above. The ceiling
-hides itself.
-
-## Controls
-
-| | |
+| Button | What it does |
 |---|---|
-| Drive | `W` / `S`, or ↑ / ↓ |
-| Turn | `A` / `D`, or ← / → |
-| Orbit the camera | Drag on the 3D view |
-| Zoom | Mouse wheel, 1.2–8 m |
-| Detach or attach the camera | `C` |
-| Show or hide the clearance field | `F` |
+| **Prepare rover** | Gets the chair ready and connects the controls |
+| **Arm** | Allows the chair to move |
+| **Software e-stop** | Emergency stop |
+| **Reset attempt** | Ends the attempt and returns the chair to the start |
+| **Heatmap** | Colours the floor by how much space there is |
+| **Corner course** | Switches to a longer practice route with a corner |
+| **Full screen** | Fills the screen with the simulator |
 
-Click *Prepare rover*, then *Arm*, then the 3D view. 0.26 m/s linear, 0.60 rad/s yaw.
+Three more buttons test safety. **Drop link** cuts the control signal, and the chair stops by itself.
+**Inject stale challenge** and **Inject forged MAC** send an out-of-date and a fake command, and the
+chair refuses both.
 
-## Query flags
+The readings update as you drive. Here the chair has just touched the handrail beside the door: the
+clearance reads zero, and the surface is named.
 
-| Flag | Effect |
+<p align="center">
+  <img src="report/figures/readme/live-readings.jpg" alt="Live readings showing a clearance of zero and contact with the right handrail" width="460"><br>
+  <em>Live readings at the moment of contact.</em>
+</p>
+
+### A camera you can move
+
+Drag to look at the chair from any side. Rise above the walls and the ceiling hides itself.
+
+| Camera and view | |
 |---|---|
-| `?field=1` | Start with the clearance field showing |
-| `?corner=1` | The corner course: a second corridor at right angles (badged, non-benchmark) |
-| `?door=0.95` | Practice mode at a wider opening (badged, non-benchmark) |
-| `?grey=1` | Skip every surface map — the flat untextured scene |
-| `?post=0` | Disable the post-processing chain |
+| Look around | Drag on the 3D view |
+| Zoom | Mouse wheel |
+| Let the camera follow the chair, or stay free | `C` |
+| Show or hide the heatmap | `F` |
 
-## What each attempt records
+### A floor that shows the space
 
-Emitted as a structured object carrying its own thresholds, timestep, world frame and
-provenance, so the result documents how it was produced:
+![The corridor from above, with the floor coloured from red near the walls to blue in the open](report/figures/clearance-field.png)
 
-- `world_id`, `doorway_clear_width_m` — which building, and which opening
-- `time_to_clear_s` — first non-zero command to the footprint fully inside the room
-- `collisions`, `near_misses` — de-bounced, so one scrape is one event
-- `min_clearance_m`, `max_penetration_m` — the inputs a reader needs to check the above
-- `distance_m`, `optimal_path_m`, `path_efficiency` — travelled over the taut optimal path
-- `cues`, `cues_per_m`
-- `hesitation_s`, `hesitation_median_s`
+Red means touching a surface and blue means open space. The white line marks half the chair's width.
+If the centre of the chair crosses it, the chair cannot fit at any angle.
 
-## Running locally
+<p align="center">
+  <img src="report/figures/readme/heatmap-ground.jpg" alt="The heatmap seen from beside the chair, narrowing at the doorway"><br>
+  <em>The same heatmap from beside the chair. The blue space narrows at the doorway on the right.</em>
+</p>
+
+### A path you can see ahead
+
+While you drive, a shape on the floor shows where the chair will be over the next two seconds. It is as
+wide as the chair and stops where the chair would hit a wall.
+
+<p align="center">
+  <img src="report/figures/readme/path-ahead.jpg" alt="A pale blue strip on the floor ahead of the chair" width="640"><br>
+  <em>The pale blue strip on the floor is the path ahead.</em>
+</p>
+
+### A corner to practise on
+
+Press **Corner course** for a second corridor at a right angle. Turning is a different challenge: more
+room on one side means less on the other. The route ends at an exit door with an accessibility button
+on the wall beside it.
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="report/figures/readme/corner-above.jpg" alt="The chair turning the corner, seen from above with the heatmap on"><br>Turning the corner, from above</td>
+    <td width="50%" valign="top"><img src="report/figures/readme/exit-door.jpg" alt="The chair facing the exit door at the end of the corridor"><br>The exit door, with the button on the right</td>
+  </tr>
+</table>
+
+The door does not open yet, and the corner is not scored.
+
+### Results after every attempt
+
+| Result | The question it answers |
+|---|---|
+| Time to clear | How long did it take? |
+| Collisions | Did the chair touch anything, and how close did it come? |
+| Path efficiency | How much longer was the route than the shortest possible one? |
+| Cues per metre | How many separate steering commands were needed? |
+| Hesitation | How long were the pauses between commands? |
+
+<p align="center">
+  <img src="report/figures/readme/results.jpg" alt="The results panel after an attempt, listing time, collisions, path efficiency, cues and hesitation"><br>
+  <em>Results from one attempt. It was driven by a script, not a person, so the times and pauses are not typical.</em>
+</p>
+
+### Why the numbers can be trusted
+
+The simulator keeps a plain 2D floor plan, and every measurement comes from that plan. The 3D scene is
+drawn from the same plan and can only read it, so lighting, textures and camera angle cannot change a
+result. Automated tests check this separation.
+
+<table>
+  <tr>
+    <td width="34%" valign="top"><img src="report/figures/readme/same-moment-plan.jpg" alt="The 2D floor plan with the chair at the doorway"><br>What is measured: the 2D plan</td>
+    <td width="66%" valign="top"><img src="report/figures/readme/same-moment-3d.jpg" alt="The same moment in the 3D scene, from above"><br>What you see: the same moment in 3D, viewed from the opposite direction</td>
+  </tr>
+</table>
+
+## Course topics in this project
+
+| CS460 topic | Where you can see it |
+|---|---|
+| Scene, camera and three.js | The whole corridor, room and moving view |
+| Geometry | The building and wheelchair are generated in code, with no downloaded models |
+| Transformations | Moving and turning the chair, and converting the 2D plan into the 3D scene |
+| Quaternions and the arcball | Dragging to look around, smoothly from any angle |
+| Shaders (GLSL) | The heatmap, calculated on the graphics card for every pixel of floor |
+| Materials and textures | Terrazzo floor, painted walls and wooden rails |
+| Lighting and colour | Warm ceiling lights, cool daylight with shadows, and the final colour grade |
+| Rendering pipeline | Soft corner shading, glow and depth of field added after the scene is drawn |
+| Animation | Movement in fixed time steps, so a slow computer does not change the physics |
+| Information visualization | The heatmap, floor plan, path preview and results |
+
+<p align="center">
+  <img src="report/figures/readme/room.jpg" alt="The consult room with a curtain, bed, desk, monitor and stool"><br>
+  <em>The consult room. The curtain, bed, desk and stool are all generated in code.</em>
+</p>
+
+## What comes next
+
+**The next step is a new way to drive.** Today the chair is driven from a keyboard, which not everyone
+can use. The planned control system will pick up cues from the person instead, such as **hand gestures
+and facial muscle movements**, and turn them into driving commands. The doorway and the measurements stay the same, so each way of driving can be compared fairly.
+
+After that:
+
+- Make the heatmap account for the chair's full shape at any angle.
+- Score the corner course and make its exit door open.
+- Replay recorded attempts.
+- Compare results with real, clinician-scored attempts.
+
+## Known limits
+
+- It has not been tested with wheelchair users or clinicians. It is a course project, not a medical tool.
+- The chair is the right width but shorter than a real one (845 mm, against a typical 1100–1200 mm), so it
+  turns differently. Compare results with each other, not with real-world figures.
+- On contact the chair simply stops. It does not slide or bounce.
+- Furniture is for looks only and does not count as an obstacle.
+- The corner course and any widened doorway are practice, and are labelled that way on screen.
+
+## For developers
 
 ```bash
 npm ci
 npm run dev      # http://localhost:5173/460final/
-npm run build    # builds into docs/ for GitHub Pages
 npm test
+npm run build    # builds into docs/, which GitHub Pages serves
 ```
 
-## Stack
+Built with three.js, React and Vite. `src/sim/` holds the floor plan, movement and measurements.
+`src/view/` draws the 3D scene.
 
-three.js r187 (`WebGLRenderer`, not WebGPU — unknown presentation hardware), React 19, Vite 8.
-Post-processing via pmndrs `postprocessing` with `n8ao`. Lighting is a real-time
-`RectAreaLight` rig with exactly one shadow caster and a PMREM environment; no bake.
-Materials are mean-normalised — a shader patch divides each map by its measured linear mean,
-so a texture contributes variation while the surface still averages its flat fallback.
+| Add to the web address | Effect |
+|---|---|
+| `?field=1` | Start with the heatmap on |
+| `?corner=1` | Open the corner course |
+| `?door=0.95` | Practise with a wider doorway, in metres (0.815 to 1.066) |
+| `?grey=1` | Turn off surface textures |
+| `?post=0` | Turn off visual effects, for slower computers |
 
-Wall, floor and timber textures are CC0 sets from [Poly Haven](https://polyhaven.com):
-`terrazzo_tiles`, `beige_wall_001`, `beige_wall_002`, `okoume_veneer`, `oak_veneer_03` and
-`teak_veneer`. The consult-room fabrics and plastics are generated in code.
+## Credits
 
-## Declared limitations
-
-- **The avatar is chair-width but short.** 845 mm long against ISO 7193's typical 1100–1200 mm
-  for a real chair, because uniform scaling to chair *width* does not yield chair *length*.
-  Swing and path geometry therefore differ from a real wheelchair: metrics are comparable
-  across attempts on this rig, but not directly comparable to published wheelchair figures.
-- **650 mm sits at the narrow end** for a powered chair, which makes the task easier than
-  reality.
-- **The taut optimal path treats the inflated jamb corner as a point rather than an arc**,
-  which biases the path-efficiency denominator a few centimetres long.
-- **Contact is idealised.** The chair stalls within 1 mm of the surface and a collision is
-  recorded. It does not slide or rebound.
-- **The clearance field is optimistic.** It is drawn for the chair's inscribed circle, not the full
-  rectangle, so a heading can still collide on the open side of the white line.
-- **A single doorway geometry is not a validated instrument.**
-
-## Provenance
-
-Dimensional constants carry their sources in `src/sim/constants.js`. Design decisions are
-dated and recorded — the doorway width, the handrail treatment and the pivot choice were
-settled on 22 November 2026. The simulation page originates in Sojourner, my
-head-pose-driven assistive mobility project, and was developed through the semester against
-CS460 material.
+The simulator began as part of Sojourner, my assistive mobility project, and was developed for CS460.
+Floor, wall and wood textures are free (CC0) sets from [Poly Haven](https://polyhaven.com). Research
+sources are listed in the [report](report/report.pdf).
