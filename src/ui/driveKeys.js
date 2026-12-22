@@ -3,7 +3,7 @@
 // rad/s, positive angular = left turn (REP-103). The DrillSender turns the held intent into signed
 // schema 4 commands; the receiver judges each one.
 
-export const SPEED = 0.2
+export const SPEED = 0.26
 export const TURN = 0.6
 
 export const DRIVE = {

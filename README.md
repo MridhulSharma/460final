@@ -77,7 +77,7 @@ hides itself.
 | Detach or attach the camera | `C` |
 | Show or hide the clearance field | `F` |
 
-Click *Prepare rover*, then *Arm*, then the 3D view. 0.20 m/s linear, 0.60 rad/s yaw.
+Click *Prepare rover*, then *Arm*, then the 3D view. 0.26 m/s linear, 0.60 rad/s yaw.
 
 ## Query flags
 
